@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/routes/app_pages.dart';
+import '../../dashboard_module/controller/dashboard_controller.dart';
 
 class HomeController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
@@ -27,8 +28,22 @@ class HomeController extends GetxController {
     Get.toNamed(AppRoutes.addSubscription);
   }
 
+  /// Switches tab to Subscriptions (Tab 1) instead of pushing duplicate route
   void openAllSubscriptions() {
-    Get.toNamed(AppRoutes.subscriptions);
+    if (Get.isRegistered<DashboardController>()) {
+      Get.find<DashboardController>().changeTab(1);
+    } else {
+      Get.toNamed(AppRoutes.subscriptions);
+    }
+  }
+
+  /// Switches tab to Insights (Tab 2) instead of pushing duplicate route
+  void openInsights() {
+    if (Get.isRegistered<DashboardController>()) {
+      Get.find<DashboardController>().changeTab(2);
+    } else {
+      Get.toNamed(AppRoutes.insights);
+    }
   }
 
   void openEditSubscription(SubscriptionModel subscription) {

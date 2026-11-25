@@ -24,6 +24,7 @@ class DashboardView extends GetView<DashboardController> {
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      resizeToAvoidBottomInset: false,
       body: Obx(() => IndexedStack(
             index: controller.currentTabIndex.value,
             children: pages,

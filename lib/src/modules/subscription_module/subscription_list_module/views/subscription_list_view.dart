@@ -196,14 +196,22 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
               final list = controller.filteredSubscriptions;
 
               if (list.isEmpty) {
+                final isSearching = controller.searchQuery.value.isNotEmpty;
+                final isFiltered = controller.selectedFilter.value != 'All';
                 return EmptyStateWidget(
-                  icon: Icons.search_off_rounded,
-                  title: AppConstants.emptySubscriptionsTitle,
-                  description: controller.searchQuery.value.isNotEmpty
+                  icon: isSearching ? Icons.search_off_rounded : Icons.inbox_outlined,
+                  title: isSearching
+                      ? 'No subscriptions found'
+                      : (isFiltered
+                          ? 'No ${controller.selectedFilter.value.toLowerCase()} subscriptions'
+                          : AppConstants.emptySubscriptionsTitle),
+                  description: isSearching
                       ? 'No subscriptions match "${controller.searchQuery.value}".'
-                      : AppConstants.emptySubscriptionsDesc,
-                  buttonText: 'Add Subscription',
-                  onButtonPressed: controller.openAddSubscription,
+                      : (isFiltered
+                          ? 'You don\'t have any ${controller.selectedFilter.value.toLowerCase()} subscriptions.'
+                          : AppConstants.emptySubscriptionsDesc),
+                  buttonText: (isSearching || isFiltered) ? null : 'Add Subscription',
+                  onButtonPressed: (isSearching || isFiltered) ? null : controller.openAddSubscription,
                 );
               }
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -18,6 +20,14 @@ class UpcomingSubscriptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    String targetCurrency = 'USD';
+    String targetSymbol = '\$';
+    if (Get.isRegistered<MainAppController>()) {
+      final mainApp = Get.find<MainAppController>();
+      targetCurrency = mainApp.currency.value;
+      targetSymbol = mainApp.currencySymbol.value;
+    }
+    final isDifferentCurrency = subscription.currency.toUpperCase() != targetCurrency.toUpperCase();
     final days = subscription.daysUntilPayment;
 
     Color badgeBg;
@@ -129,7 +139,9 @@ class UpcomingSubscriptionTile extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                '/${subscription.billingCycle.shortLabel}',
+                isDifferentCurrency
+                    ? '/${subscription.billingCycle.shortLabel} (≈ $targetSymbol${subscription.monthlyEquivalentIn(targetCurrency).toStringAsFixed(0)})'
+                    : '/${subscription.billingCycle.shortLabel}',
                 style: TextStyle(
                   fontSize: 11,
                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,

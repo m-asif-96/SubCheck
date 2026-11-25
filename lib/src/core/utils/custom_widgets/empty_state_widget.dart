@@ -8,6 +8,7 @@ class EmptyStateWidget extends StatelessWidget {
   final String description;
   final String? buttonText;
   final VoidCallback? onButtonPressed;
+  final EdgeInsetsGeometry? padding;
 
   const EmptyStateWidget({
     super.key,
@@ -16,6 +17,7 @@ class EmptyStateWidget extends StatelessWidget {
     required this.description,
     this.buttonText,
     this.onButtonPressed,
+    this.padding,
   });
 
   @override
@@ -23,26 +25,28 @@ class EmptyStateWidget extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: padding ?? const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 80,
-              height: 80,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 color: AppColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 icon,
-                size: 38,
+                size: 34,
                 color: AppColors.primary,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -64,14 +68,15 @@ class EmptyStateWidget extends StatelessWidget {
               ),
             ),
             if (buttonText != null && onButtonPressed != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               CustomButton(
                 text: buttonText!,
                 onPressed: onButtonPressed,
-                width: 220,
-                height: 48,
+                width: 200,
+                height: 46,
               ),
             ],
+            const SizedBox(height: 24),
           ],
         ),
       ),

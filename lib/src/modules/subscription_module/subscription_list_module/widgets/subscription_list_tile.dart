@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -22,6 +24,17 @@ class SubscriptionListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    String targetCurrency = 'USD';
+    String targetSymbol = '\$';
+    if (Get.isRegistered<MainAppController>()) {
+      final mainApp = Get.find<MainAppController>();
+      targetCurrency = mainApp.currency.value;
+      targetSymbol = mainApp.currencySymbol.value;
+    }
+    final isDifferentCurrency = subscription.currency.toUpperCase() != targetCurrency.toUpperCase();
+    final monthlyDisplay = isDifferentCurrency
+        ? '≈ $targetSymbol${subscription.monthlyEquivalentIn(targetCurrency).toStringAsFixed(2)}/mo'
+        : '≈ ${subscription.currencySymbol}${subscription.monthlyEquivalent.toStringAsFixed(2)}/mo';
 
     return Dismissible(
       key: Key('sub_${subscription.id}'),
@@ -204,7 +217,7 @@ class SubscriptionListTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '≈ ${subscription.currencySymbol}${subscription.monthlyEquivalent.toStringAsFixed(2)}/mo',
+                    monthlyDisplay,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,

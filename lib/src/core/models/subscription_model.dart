@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import '../utils/currency_converter.dart';
 
 enum BillingCycle {
   weekly('Weekly', 'wk'),
@@ -88,6 +89,20 @@ class SubscriptionModel {
 
   /// Yearly equivalent spend
   double get yearlyEquivalent => monthlyEquivalent * 12;
+
+  /// Monthly equivalent spend converted to a specific [targetCurrency] (e.g. app default)
+  double monthlyEquivalentIn(String targetCurrency) {
+    return CurrencyConverter.convert(
+      amount: monthlyEquivalent,
+      from: currency,
+      to: targetCurrency,
+    );
+  }
+
+  /// Yearly equivalent spend converted to a specific [targetCurrency]
+  double yearlyEquivalentIn(String targetCurrency) {
+    return monthlyEquivalentIn(targetCurrency) * 12;
+  }
 
   /// Days remaining until payment
   int get daysUntilPayment {

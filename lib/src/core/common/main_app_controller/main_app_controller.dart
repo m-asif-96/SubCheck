@@ -97,9 +97,10 @@ class MainAppController extends GetxController {
 
   // Reactive calculations
   double get totalMonthlySpend {
+    final targetCurrency = currency.value;
     return subscriptions
         .where((s) => s.isActive)
-        .fold(0.0, (sum, item) => sum + item.monthlyEquivalent);
+        .fold(0.0, (sum, item) => sum + item.monthlyEquivalentIn(targetCurrency));
   }
 
   double get totalYearlySpend => totalMonthlySpend * 12;
@@ -116,9 +117,10 @@ class MainAppController extends GetxController {
   }
 
   Map<SubscriptionCategory, double> get categoryBreakdown {
+    final targetCurrency = currency.value;
     final Map<SubscriptionCategory, double> map = {};
     for (final sub in activeSubscriptions) {
-      map[sub.category] = (map[sub.category] ?? 0.0) + sub.monthlyEquivalent;
+      map[sub.category] = (map[sub.category] ?? 0.0) + sub.monthlyEquivalentIn(targetCurrency);
     }
     return map;
   }

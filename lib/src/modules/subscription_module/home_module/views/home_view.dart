@@ -82,7 +82,7 @@ class HomeView extends GetView<HomeController> {
                   yearlySpend: yearlySpend,
                   activeCount: activeCount,
                   currencySymbol: currencySymbol,
-                  onInsightsTap: controller.openAllSubscriptions,
+                  onInsightsTap: controller.openInsights,
                 ),
 
                 const SizedBox(height: 28),
