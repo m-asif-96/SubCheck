@@ -34,11 +34,15 @@ Future<void> main() async {
     ),
   );
 
-  runApp(const SubCheckApp());
+  final hasSeenOnboarding = hiveStorageService.hasSeenOnboarding;
+  final initialRoute = hasSeenOnboarding ? AppRoutes.dashboard : AppRoutes.onboarding;
+
+  runApp(SubCheckApp(initialRoute: initialRoute));
 }
 
 class SubCheckApp extends StatelessWidget {
-  const SubCheckApp({super.key});
+  final String initialRoute;
+  const SubCheckApp({super.key, this.initialRoute = AppRoutes.dashboard});
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +56,7 @@ class SubCheckApp extends StatelessWidget {
           initialBinding: InitialBinding(),
 
           // Routing
-          initialRoute: AppPages.initial,
+          initialRoute: initialRoute,
           getPages: AppPages.pages,
 
           // Theme Configuration

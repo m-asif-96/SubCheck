@@ -156,4 +156,20 @@ class MainAppController extends GetxController {
     await _apiRepository.toggleSubscriptionStatus(id);
     await loadSubscriptions();
   }
+
+  Future<void> loadSampleSubscriptions() async {
+    await _apiRepository.seedDemoSubscriptions();
+    await loadSubscriptions();
+  }
+
+  Future<void> clearAllSubscriptions() async {
+    await _apiRepository.clearAllSubscriptions();
+    await loadSubscriptions();
+  }
+
+  bool get hasSeenOnboarding => _apiRepository.getHasSeenOnboarding();
+
+  Future<void> setHasSeenOnboarding(bool seen) async {
+    await _apiRepository.setHasSeenOnboarding(seen);
+  }
 }

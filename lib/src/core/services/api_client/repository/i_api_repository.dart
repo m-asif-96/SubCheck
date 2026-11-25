@@ -7,6 +7,10 @@ abstract class IApiRepository {
   Future<SubscriptionModel> updateSubscription(SubscriptionModel subscription);
   Future<bool> deleteSubscription(String id);
   Future<SubscriptionModel> toggleSubscriptionStatus(String id);
+  Future<void> clearAllSubscriptions();
+  Future<void> seedDemoSubscriptions();
   Future<Map<String, dynamic>> getUserPreferences();
   Future<void> saveUserPreferences(Map<String, dynamic> prefs);
+  bool getHasSeenOnboarding();
+  Future<void> setHasSeenOnboarding(bool seen);
 }

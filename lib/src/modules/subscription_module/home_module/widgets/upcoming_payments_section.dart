@@ -3,6 +3,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
+import '../../../../core/utils/custom_widgets/quick_start_presets_widget.dart';
 import 'upcoming_subscription_tile.dart';
 
 class UpcomingPaymentsSection extends StatelessWidget {
@@ -82,12 +83,18 @@ class UpcomingPaymentsSection extends StatelessWidget {
 
         // List or Empty State
         if (subscriptions.isEmpty)
-          EmptyStateWidget(
-            icon: Icons.calendar_today_outlined,
-            title: 'No upcoming renewals',
-            description: 'You have no payments due in the next 30 days.',
-            buttonText: 'Add Subscription',
-            onButtonPressed: onAddTap,
+          Column(
+            children: [
+              EmptyStateWidget(
+                icon: Icons.calendar_today_outlined,
+                title: 'No Active Subscriptions',
+                description: 'Add your recurring expenses to keep track of renewals and spending.',
+                buttonText: 'Add Subscription',
+                onButtonPressed: onAddTap,
+              ),
+              const SizedBox(height: 12),
+              const QuickStartPresetsWidget(),
+            ],
           )
         else
           ListView.builder(

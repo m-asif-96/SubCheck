@@ -111,7 +111,59 @@ class SettingsView extends GetView<SettingsController> {
 
             const SizedBox(height: 24),
 
-            // 3. Information & About
+            // 3. Data & Onboarding
+            Text(
+              'DATA & DEMO',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            CustomCard(
+              padding: EdgeInsets.zero,
+              borderRadius: 20,
+              child: Column(
+                children: [
+                  SettingsTile(
+                    icon: Icons.auto_stories_outlined,
+                    iconColor: AppColors.primary,
+                    title: 'Onboarding Tutorial',
+                    subtitle: 'Replay feature walkthrough',
+                    onTap: controller.replayOnboarding,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                  SettingsTile(
+                    icon: Icons.science_outlined,
+                    iconColor: AppColors.purple,
+                    title: 'Load Sample Data',
+                    subtitle: 'Populate 8 subscriptions for testing',
+                    onTap: controller.loadSampleData,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                  SettingsTile(
+                    icon: Icons.delete_sweep_outlined,
+                    iconColor: AppColors.danger,
+                    title: 'Clear All Subscriptions',
+                    subtitle: 'Erase all data from encrypted storage',
+                    onTap: controller.confirmClearAllData,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // 4. Information & About
             Text(
               'ABOUT',
               style: TextStyle(

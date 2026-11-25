@@ -55,6 +55,16 @@ class ApiRepository extends BaseApiRepository implements IApiRepository {
   }
 
   @override
+  Future<void> clearAllSubscriptions() async {
+    await _hiveStorage.clearAllSubscriptions();
+  }
+
+  @override
+  Future<void> seedDemoSubscriptions() async {
+    await _hiveStorage.seedDemoSubscriptions();
+  }
+
+  @override
   Future<Map<String, dynamic>> getUserPreferences() async {
     return _hiveStorage.getAllPreferences();
   }
@@ -62,5 +72,15 @@ class ApiRepository extends BaseApiRepository implements IApiRepository {
   @override
   Future<void> saveUserPreferences(Map<String, dynamic> prefs) async {
     await _hiveStorage.saveAllPreferences(prefs);
+  }
+
+  @override
+  bool getHasSeenOnboarding() {
+    return _hiveStorage.hasSeenOnboarding;
+  }
+
+  @override
+  Future<void> setHasSeenOnboarding(bool seen) async {
+    await _hiveStorage.setHasSeenOnboarding(seen);
   }
 }

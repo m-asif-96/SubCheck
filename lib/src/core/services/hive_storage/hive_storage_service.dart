@@ -95,12 +95,8 @@ class HiveStorageService {
             }
           }
           await sp.remove(legacyCacheKey);
-        } else {
-          // If first launch and completely empty, seed initial demo subscriptions
-          for (final sub in _defaultSeedSubscriptions()) {
-            await _subscriptionsBox!.put(sub.id, sub.toJson());
-          }
         }
+        // When first launch and empty, start clean with 0 subscriptions.
       }
 
       if (_preferencesBox != null && _preferencesBox!.isEmpty) {
@@ -131,7 +127,7 @@ class HiveStorageService {
 
   List<SubscriptionModel> getAllSubscriptions() {
     if (!_initialized || _subscriptionsBox == null) {
-      return _defaultSeedSubscriptions();
+      return [];
     }
 
     final list = <SubscriptionModel>[];
@@ -149,15 +145,26 @@ class HiveStorageService {
   }
 
   SubscriptionModel? getSubscriptionById(String id) {
-    if (!_initialized || _subscriptionsBox == null) {
-      return _defaultSeedSubscriptions().firstWhere(
-        (s) => s.id == id,
-        orElse: () => _defaultSeedSubscriptions().first,
-      );
-    }
+    if (!_initialized || _subscriptionsBox == null) return null;
     final raw = _subscriptionsBox!.get(id);
     if (raw == null) return null;
     return SubscriptionModel.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  /// Explicitly seeds sample demo subscriptions (useful for testing or demo)
+  Future<void> seedDemoSubscriptions() async {
+    if (!_initialized || _subscriptionsBox == null) return;
+    for (final sub in _defaultSeedSubscriptions()) {
+      await _subscriptionsBox!.put(sub.id, sub.toJson());
+    }
+  }
+
+  /// Onboarding status
+  bool get hasSeenOnboarding =>
+      getPreference<bool>('has_seen_onboarding', defaultValue: false) ?? false;
+
+  Future<void> setHasSeenOnboarding(bool seen) async {
+    await setPreference('has_seen_onboarding', seen);
   }
 
   Future<void> saveSubscription(SubscriptionModel sub) async {

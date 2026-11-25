@@ -55,7 +55,7 @@ class AddEditSubscriptionController extends GetxController {
   ];
 
   // Presets for quick selection
-  final List<ServicePreset> presets = const [
+  static const List<ServicePreset> popularPresets = [
     ServicePreset(name: 'Netflix', defaultPrice: 15.49, category: SubscriptionCategory.entertainment, cycle: BillingCycle.monthly, colorHex: '#E50914'),
     ServicePreset(name: 'Spotify', defaultPrice: 10.99, category: SubscriptionCategory.music, cycle: BillingCycle.monthly, colorHex: '#1DB954'),
     ServicePreset(name: 'iCloud+', defaultPrice: 9.99, category: SubscriptionCategory.cloud, cycle: BillingCycle.monthly, colorHex: '#0070C9'),
@@ -65,6 +65,8 @@ class AddEditSubscriptionController extends GetxController {
     ServicePreset(name: 'GitHub', defaultPrice: 10.00, category: SubscriptionCategory.productivity, cycle: BillingCycle.monthly, colorHex: '#6E40C9'),
     ServicePreset(name: 'Prime', defaultPrice: 14.99, category: SubscriptionCategory.shopping, cycle: BillingCycle.monthly, colorHex: '#FF9900'),
   ];
+
+  List<ServicePreset> get presets => popularPresets;
 
   @override
   void onInit() {
@@ -86,6 +88,8 @@ class AddEditSubscriptionController extends GetxController {
       selectedCategory.value = args.category;
       reminderEnabled.value = args.reminderEnabled;
       brandColorHex.value = args.brandColorHex ?? '#4F46E5';
+    } else if (args is ServicePreset) {
+      selectPreset(args);
     }
   }
 

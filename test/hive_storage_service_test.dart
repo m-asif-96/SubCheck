@@ -21,6 +21,24 @@ void main() {
     expect(storage.preferencesBox, isNotNull);
   });
 
+  test('HiveStorageService starts clean with empty subscriptions on fresh launch', () {
+    final all = storage.getAllSubscriptions();
+    expect(all, isEmpty);
+  });
+
+  test('HiveStorageService seedDemoSubscriptions explicitly loads sample data', () async {
+    await storage.seedDemoSubscriptions();
+    final all = storage.getAllSubscriptions();
+    expect(all.length, 8);
+    expect(all.any((s) => s.id == 'sub_netflix'), isTrue);
+  });
+
+  test('HiveStorageService hasSeenOnboarding persists correctly', () async {
+    expect(storage.hasSeenOnboarding, isFalse);
+    await storage.setHasSeenOnboarding(true);
+    expect(storage.hasSeenOnboarding, isTrue);
+  });
+
   test('HiveStorageService save, retrieve, and delete subscription', () async {
     final sub = SubscriptionModel(
       id: 'sub_test_123',

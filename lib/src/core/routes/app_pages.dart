@@ -11,9 +11,12 @@ import '../../modules/subscription_module/insights_module/bindings/insights_bind
 import '../../modules/subscription_module/insights_module/views/insights_view.dart';
 import '../../modules/subscription_module/settings_module/bindings/settings_binding.dart';
 import '../../modules/subscription_module/settings_module/views/settings_view.dart';
+import '../../modules/onboarding_module/bindings/onboarding_binding.dart';
+import '../../modules/onboarding_module/views/onboarding_view.dart';
 
 abstract class AppRoutes {
   static const dashboard = '/';
+  static const onboarding = '/onboarding';
   static const home = '/home';
   static const subscriptions = '/subscriptions';
   static const addSubscription = '/add-subscription';
@@ -30,6 +33,11 @@ class AppPages {
       name: AppRoutes.dashboard,
       page: () => const DashboardView(),
       binding: DashboardBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.onboarding,
+      page: () => const OnboardingView(),
+      binding: OnboardingBinding(),
     ),
     GetPage(
       name: AppRoutes.home,

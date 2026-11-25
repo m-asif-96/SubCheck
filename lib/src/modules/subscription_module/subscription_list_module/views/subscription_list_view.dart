@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
+import '../../../../core/utils/custom_widgets/quick_start_presets_widget.dart';
 import '../controller/subscription_list_controller.dart';
 import '../widgets/subscription_list_tile.dart';
 
@@ -198,20 +199,33 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
               if (list.isEmpty) {
                 final isSearching = controller.searchQuery.value.isNotEmpty;
                 final isFiltered = controller.selectedFilter.value != 'All';
-                return EmptyStateWidget(
-                  icon: isSearching ? Icons.search_off_rounded : Icons.inbox_outlined,
-                  title: isSearching
-                      ? 'No subscriptions found'
-                      : (isFiltered
-                          ? 'No ${controller.selectedFilter.value.toLowerCase()} subscriptions'
-                          : AppConstants.emptySubscriptionsTitle),
-                  description: isSearching
-                      ? 'No subscriptions match "${controller.searchQuery.value}".'
-                      : (isFiltered
-                          ? 'You don\'t have any ${controller.selectedFilter.value.toLowerCase()} subscriptions.'
-                          : AppConstants.emptySubscriptionsDesc),
-                  buttonText: (isSearching || isFiltered) ? null : 'Add Subscription',
-                  onButtonPressed: (isSearching || isFiltered) ? null : controller.openAddSubscription,
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      EmptyStateWidget(
+                        icon: isSearching ? Icons.search_off_rounded : Icons.inbox_outlined,
+                        title: isSearching
+                            ? 'No subscriptions found'
+                            : (isFiltered
+                                ? 'No ${controller.selectedFilter.value.toLowerCase()} subscriptions'
+                                : AppConstants.emptySubscriptionsTitle),
+                        description: isSearching
+                            ? 'No subscriptions match "${controller.searchQuery.value}".'
+                            : (isFiltered
+                                ? 'You don\'t have any ${controller.selectedFilter.value.toLowerCase()} subscriptions.'
+                                : AppConstants.emptySubscriptionsDesc),
+                        buttonText: (isSearching || isFiltered) ? null : 'Add Subscription',
+                        onButtonPressed: (isSearching || isFiltered) ? null : controller.openAddSubscription,
+                      ),
+                      if (!isSearching && !isFiltered) ...[
+                        const SizedBox(height: 12),
+                        const QuickStartPresetsWidget(),
+                        const SizedBox(height: 36),
+                      ],
+                    ],
+                  ),
                 );
               }
 

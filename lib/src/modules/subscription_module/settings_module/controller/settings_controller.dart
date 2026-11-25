@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/common/widgets/custom_snack_bar.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/routes/app_pages.dart';
 
 class SettingsController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
@@ -40,6 +42,47 @@ class SettingsController extends GetxController {
   void upgradeToPremium() {
     mainApp.setPremium(true);
     CustomSnackBar.showSuccess('Welcome to SubCheck Pro! All premium features unlocked.');
+  }
+
+  Future<void> loadSampleData() async {
+    await mainApp.loadSampleSubscriptions();
+    CustomSnackBar.showSuccess('Sample subscriptions loaded');
+  }
+
+  Future<void> confirmClearAllData() async {
+    final result = await Get.dialog<bool>(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Clear All Subscriptions?', style: TextStyle(fontWeight: FontWeight.w700)),
+        content: const Text(
+          'This will remove all saved subscriptions from your encrypted device storage. This action cannot be undone.',
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Get.back(result: true),
+            child: const Text('Clear All'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true) {
+      await mainApp.clearAllSubscriptions();
+      CustomSnackBar.showInfo('All subscriptions cleared');
+    }
+  }
+
+  void replayOnboarding() {
+    Get.toNamed(AppRoutes.onboarding);
   }
 
   void showAboutDialog(BuildContext context) {
