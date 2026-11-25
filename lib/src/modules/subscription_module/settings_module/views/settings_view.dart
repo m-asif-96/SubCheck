@@ -111,7 +111,48 @@ class SettingsView extends GetView<SettingsController> {
 
             const SizedBox(height: 24),
 
-            // 3. Data & Onboarding
+            // 3. Backup & Restore (Zero-Login Data Loss Prevention)
+            Text(
+              AppConstants.backupRestoreSection,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            CustomCard(
+              padding: EdgeInsets.zero,
+              borderRadius: 20,
+              child: Column(
+                children: [
+                  SettingsTile(
+                    icon: Icons.cloud_upload_rounded,
+                    iconColor: AppColors.primary,
+                    title: AppConstants.exportBackupTitle,
+                    subtitle: AppConstants.exportBackupSubtitle,
+                    onTap: () => controller.openExportBackup(context),
+                  ),
+                  Divider(
+                    height: 1,
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
+                  SettingsTile(
+                    icon: Icons.cloud_download_rounded,
+                    iconColor: AppColors.accent,
+                    title: AppConstants.importBackupTitle,
+                    subtitle: AppConstants.importBackupSubtitle,
+                    onTap: () => controller.openImportBackup(context),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // 4. Data & Onboarding
             Text(
               'DATA & DEMO',
               style: TextStyle(

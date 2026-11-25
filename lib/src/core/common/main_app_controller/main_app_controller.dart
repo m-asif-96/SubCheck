@@ -22,6 +22,11 @@ class MainAppController extends GetxController {
     loadSubscriptions();
   }
 
+  Future<void> reloadAll() async {
+    await loadPreferences();
+    await loadSubscriptions();
+  }
+
   Future<void> loadPreferences() async {
     try {
       final prefs = await _apiRepository.getUserPreferences();

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/common/widgets/custom_snack_bar.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_pages.dart';
+import '../../../../core/services/backup/backup_service.dart';
+import '../widgets/backup_restore_dialogs.dart';
 
 class SettingsController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
+  final BackupService _backupService =
+      Get.isRegistered<BackupService>() ? Get.find<BackupService>() : BackupService();
+
+  final isExporting = false.obs;
+  final isImporting = false.obs;
 
   final List<Map<String, String>> currencies = [
     {'code': 'USD', 'symbol': '\$', 'name': 'US Dollar'},
@@ -42,6 +50,121 @@ class SettingsController extends GetxController {
   void upgradeToPremium() {
     mainApp.setPremium(true);
     CustomSnackBar.showSuccess('Welcome to SubCheck Pro! All premium features unlocked.');
+  }
+
+  // --- Backup & Restore Actions ---
+
+  void openExportBackup(BuildContext context) {
+    BackupRestoreDialogs.showExportSheet(
+      context: context,
+      subscriptionsCount: mainApp.subscriptions.length,
+      onExportFile: ({String? password}) => exportAndShareBackup(password: password, context: context),
+      onCopyJson: ({String? password}) => copyBackupJson(password: password),
+    );
+  }
+
+  Future<void> exportAndShareBackup({String? password, BuildContext? context}) async {
+    isExporting.value = true;
+    try {
+      Rect? origin;
+      if (context != null && context.mounted) {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box != null && box.hasSize) {
+          origin = box.localToGlobal(Offset.zero) & box.size;
+        }
+      }
+
+      await _backupService.exportAndShareBackup(password: password, sharePositionOrigin: origin);
+      CustomSnackBar.showSuccess(
+        password != null ? 'Encrypted backup ready to save or share' : 'Backup file ready to save or share',
+      );
+    } catch (e) {
+      CustomSnackBar.showError('Export failed: $e');
+    } finally {
+      isExporting.value = false;
+    }
+  }
+
+  Future<void> copyBackupJson({String? password}) async {
+    try {
+      final json = _backupService.exportBackupJson(password: password);
+      await Clipboard.setData(ClipboardData(text: json));
+      CustomSnackBar.showSuccess(
+        password != null ? 'Encrypted backup JSON copied to clipboard' : 'Backup JSON copied to clipboard',
+      );
+    } catch (e) {
+      CustomSnackBar.showError('Failed to copy JSON: $e');
+    }
+  }
+
+  void openImportBackup(BuildContext context) {
+    BackupRestoreDialogs.showImportSourceSheet(
+      context: context,
+      onPickFile: () => pickAndRestoreFile(context),
+      onPasteJson: () => openPasteJsonDialog(context),
+    );
+  }
+
+  Future<void> pickAndRestoreFile(BuildContext context) async {
+    try {
+      final content = await _backupService.pickBackupFileContent();
+      if (content == null || content.trim().isEmpty) {
+        // User cancelled picker
+        return;
+      }
+      if (context.mounted) {
+        _processBackupContent(context, content);
+      }
+    } catch (e) {
+      CustomSnackBar.showError('Error reading backup file: $e');
+    }
+  }
+
+  void openPasteJsonDialog(BuildContext context) {
+    BackupRestoreDialogs.showPasteJsonDialog(
+      context: context,
+      onProceed: (pastedText) {
+        _processBackupContent(context, pastedText);
+      },
+    );
+  }
+
+  void _processBackupContent(BuildContext context, String rawJson) {
+    final info = _backupService.inspectBackup(rawJson);
+    if (!info.isValid) {
+      CustomSnackBar.showError(info.errorMessage ?? 'Invalid backup file');
+      return;
+    }
+
+    BackupRestoreDialogs.showRestoreConfirmDialog(
+      context: context,
+      info: info,
+      rawContent: rawJson,
+      onConfirmRestore: ({required String content, String? password, required bool overwrite}) async {
+        await executeRestore(content: content, password: password, overwrite: overwrite);
+      },
+    );
+  }
+
+  Future<void> executeRestore({
+    required String content,
+    String? password,
+    required bool overwrite,
+  }) async {
+    isImporting.value = true;
+    try {
+      final result = await _backupService.restoreBackup(content, password: password, overwrite: overwrite);
+      if (result.success) {
+        await mainApp.reloadAll();
+        CustomSnackBar.showSuccess(result.message);
+      } else {
+        CustomSnackBar.showError(result.message);
+      }
+    } catch (e) {
+      CustomSnackBar.showError('Failed to restore backup: $e');
+    } finally {
+      isImporting.value = false;
+    }
   }
 
   Future<void> loadSampleData() async {

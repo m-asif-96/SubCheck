@@ -52,6 +52,11 @@ class AppConstants {
   static const String prefCurrency = 'Default Currency';
   static const String prefNotifications = 'Reminders & Notifications';
   static const String prefTheme = 'Appearance';
+  static const String backupRestoreSection = 'BACKUP & RESTORE';
+  static const String exportBackupTitle = 'Backup to File / Cloud';
+  static const String exportBackupSubtitle = 'Export encrypted JSON to Google Drive or local storage';
+  static const String importBackupTitle = 'Restore from Backup';
+  static const String importBackupSubtitle = 'Import subscriptions from Google Drive or local JSON';
   static const String premiumTitle = 'SubCheck Pro';
   static const String premiumSubtitle = 'Unlimited subscriptions, sync & insights';
   static const String upgradeButton = 'Upgrade to Pro';

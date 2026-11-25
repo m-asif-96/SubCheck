@@ -4,6 +4,7 @@ import '../services/api_client/api_client.dart';
 import '../services/api_client/i_api_client.dart';
 import '../services/api_client/repository/api_repository.dart';
 import '../services/api_client/repository/i_api_repository.dart';
+import '../services/backup/backup_service.dart';
 import '../services/hive_storage/hive_storage_service.dart';
 import '../services/push_notification/push_notification_service.dart';
 import '../services/secure_storage/secure_storage_service.dart';
@@ -24,6 +25,12 @@ class InitialBinding extends Bindings {
     Get.lazyPut<IApiClient>(() => ApiClient(), fenix: true);
     Get.lazyPut<IApiRepository>(
       () => ApiRepository(Get.find<IApiClient>(), Get.find<HiveStorageService>()),
+      fenix: true,
+    );
+
+    // Backup Service
+    Get.lazyPut<BackupService>(
+      () => BackupService(Get.find<HiveStorageService>()),
       fenix: true,
     );
 
