@@ -12,6 +12,7 @@ class SubscriptionListTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onToggleStatus;
   final VoidCallback onDelete;
+  final VoidCallback? onMarkPaid;
 
   const SubscriptionListTile({
     super.key,
@@ -19,6 +20,7 @@ class SubscriptionListTile extends StatelessWidget {
     required this.onTap,
     required this.onToggleStatus,
     required this.onDelete,
+    this.onMarkPaid,
   });
 
   @override
@@ -38,8 +40,32 @@ class SubscriptionListTile extends StatelessWidget {
 
     return Dismissible(
       key: Key('sub_${subscription.id}'),
-      direction: DismissDirection.endToStart,
+      direction: onMarkPaid != null ? DismissDirection.horizontal : DismissDirection.endToStart,
       background: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppColors.accent,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 22),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 24),
+            SizedBox(width: 8),
+            Text(
+              'Mark as Paid',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: AppColors.danger,
@@ -64,6 +90,10 @@ class SubscriptionListTile extends StatelessWidget {
         ),
       ),
       confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onMarkPaid?.call();
+          return false;
+        }
         return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -174,12 +204,16 @@ class SubscriptionListTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${subscription.category.label} • Renews ${CurrencyFormatter.formatShortDate(subscription.nextPaymentDate)}',
+                    subscription.isOverdue
+                        ? '${subscription.category.label} • Overdue (${subscription.daysUntilPayment.abs()}d ago)'
+                        : '${subscription.category.label} • Renews ${CurrencyFormatter.formatShortDate(subscription.nextPaymentDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      color: subscription.isOverdue
+                          ? AppColors.danger
+                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
                       fontWeight: FontWeight.w500,
                     ),
                   ),

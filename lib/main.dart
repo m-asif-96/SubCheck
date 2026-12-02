@@ -9,6 +9,7 @@ import 'src/core/constants/app_colors.dart';
 import 'src/core/constants/app_constants.dart';
 import 'src/core/routes/app_pages.dart';
 import 'src/core/services/hive_storage/hive_storage_service.dart';
+import 'src/core/services/local_notification/local_notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,11 @@ Future<void> main() async {
   final hiveStorageService = HiveStorageService();
   await hiveStorageService.init();
   Get.put<HiveStorageService>(hiveStorageService, permanent: true);
+
+  // Initialize Offline Local Notifications Engine
+  final localNotificationService = LocalNotificationService();
+  await localNotificationService.initialize();
+  Get.put<LocalNotificationService>(localNotificationService, permanent: true);
 
   // Set system UI overlay style
   SystemChrome.setSystemUIOverlayStyle(

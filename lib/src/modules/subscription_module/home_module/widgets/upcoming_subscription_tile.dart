@@ -10,11 +10,13 @@ import '../../../../core/utils/custom_widgets/custom_card.dart';
 class UpcomingSubscriptionTile extends StatelessWidget {
   final SubscriptionModel subscription;
   final VoidCallback? onTap;
+  final VoidCallback? onMarkPaid;
 
   const UpcomingSubscriptionTile({
     super.key,
     required this.subscription,
     this.onTap,
+    this.onMarkPaid,
   });
 
   @override
@@ -34,7 +36,11 @@ class UpcomingSubscriptionTile extends StatelessWidget {
     Color badgeFg;
     String badgeText;
 
-    if (days == 0) {
+    if (days < 0) {
+      badgeBg = AppColors.danger.withValues(alpha: 0.15);
+      badgeFg = AppColors.danger;
+      badgeText = 'Overdue (${days.abs()}d)';
+    } else if (days == 0) {
       badgeBg = AppColors.danger.withValues(alpha: 0.12);
       badgeFg = AppColors.danger;
       badgeText = 'Due Today';
@@ -150,6 +156,19 @@ class UpcomingSubscriptionTile extends StatelessWidget {
               ),
             ],
           ),
+
+          if (onMarkPaid != null) ...[
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.check_circle_outline_rounded),
+              color: AppColors.accent,
+              tooltip: 'Mark as Paid',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onMarkPaid,
+            ),
+          ],
         ],
       ),
     );

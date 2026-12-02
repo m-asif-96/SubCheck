@@ -29,15 +29,17 @@ class DashboardView extends GetView<DashboardController> {
             index: controller.currentTabIndex.value,
             children: pages,
           )),
-      floatingActionButton: FloatingActionButton(
-        onPressed: controller.openAddSubscription,
-        backgroundColor: AppColors.primary,
-        elevation: 6,
-        shape: const CircleBorder(),
-        child: const Icon(
-          Icons.add_rounded,
-          color: Colors.white,
-          size: 28,
+      floatingActionButton: Builder(
+        builder: (fabContext) => FloatingActionButton(
+          onPressed: () => controller.openAddSubscription(fabContext),
+          backgroundColor: AppColors.primary,
+          elevation: 6,
+          shape: const CircleBorder(),
+          child: const Icon(
+            Icons.add_rounded,
+            color: Colors.white,
+            size: 28,
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

@@ -6,6 +6,8 @@ import '../../../../core/common/widgets/custom_snack_bar.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_pages.dart';
 import '../../../../core/services/backup/backup_service.dart';
+import '../../../../core/services/local_notification/local_notification_service.dart';
+import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
 import '../widgets/backup_restore_dialogs.dart';
 
 class SettingsController extends GetxController {
@@ -47,6 +49,14 @@ class SettingsController extends GetxController {
     }
   }
 
+  Future<void> triggerTestNotification() async {
+    final notifService = Get.isRegistered<LocalNotificationService>()
+        ? Get.find<LocalNotificationService>()
+        : LocalNotificationService();
+    await notifService.showTestNotification();
+    CustomSnackBar.showSuccess('Test reminder sent: "Netflix renews in 2 days"');
+  }
+
   void upgradeToPremium() {
     mainApp.setPremium(true);
     CustomSnackBar.showSuccess('Welcome to SubCheck Pro! All premium features unlocked.');
@@ -58,6 +68,15 @@ class SettingsController extends GetxController {
     BackupRestoreDialogs.showExportSheet(
       context: context,
       subscriptionsCount: mainApp.subscriptions.length,
+      isPremium: mainApp.isPremium.value,
+      onUpgradePro: () {
+        PremiumUpgradeDialog.show(
+          context: context,
+          title: 'Encrypted Backups (Pro)',
+          message: 'Password-protected AES-256 backup encryption is an exclusive Pro feature. Free accounts can export standard JSON backups.',
+          featureHighlight: 'backup',
+        );
+      },
       onExportFile: ({String? password}) => exportAndShareBackup(password: password, context: context),
       onCopyJson: ({String? password}) => copyBackupJson(password: password),
     );

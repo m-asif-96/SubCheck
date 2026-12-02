@@ -6,15 +6,22 @@ import '../services/api_client/repository/api_repository.dart';
 import '../services/api_client/repository/i_api_repository.dart';
 import '../services/backup/backup_service.dart';
 import '../services/hive_storage/hive_storage_service.dart';
+import '../services/local_notification/local_notification_service.dart';
 import '../services/push_notification/push_notification_service.dart';
 import '../services/secure_storage/secure_storage_service.dart';
 
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
-    // Permanent storage and push
+    // Permanent storage and offline notifications
     Get.put<SecureStorageService>(SecureStorageService(), permanent: true);
-    Get.put<PushNotificationService>(PushNotificationService(), permanent: true);
+    
+    if (!Get.isRegistered<LocalNotificationService>()) {
+      Get.put<LocalNotificationService>(LocalNotificationService(), permanent: true);
+    }
+    if (!Get.isRegistered<PushNotificationService>()) {
+      Get.put<PushNotificationService>(PushNotificationService(), permanent: true);
+    }
 
     // Hive Storage (in case not already initialized in main/test)
     if (!Get.isRegistered<HiveStorageService>()) {

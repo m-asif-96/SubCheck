@@ -1,7 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/common/main_app_controller/main_app_controller.dart';
+import '../../../../core/common/widgets/custom_snack_bar.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/routes/app_pages.dart';
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
 import '../../dashboard_module/controller/dashboard_controller.dart';
 
 class HomeController extends GetxController {
@@ -24,7 +28,29 @@ class HomeController extends GetxController {
     }
   }
 
-  void openAddSubscription() {
+  /// Manually marks a subscription as paid and advances its billing cycle
+  Future<void> markAsPaid(SubscriptionModel subscription) async {
+    final updated = await mainApp.markSubscriptionPaid(subscription.id);
+    final nextDateStr = updated != null
+        ? CurrencyFormatter.formatShortDate(updated.nextPaymentDate)
+        : 'next cycle';
+    CustomSnackBar.showSuccess(
+      'Marked "${subscription.name}" as paid! Next due: $nextDateStr',
+    );
+  }
+
+  void openAddSubscription([BuildContext? context]) {
+    if (!mainApp.canAddSubscription) {
+      if (context != null) {
+        PremiumUpgradeDialog.show(
+          context: context,
+          title: 'Subscription Limit Reached',
+          message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
+          featureHighlight: 'subscriptions',
+        );
+        return;
+      }
+    }
     Get.toNamed(AppRoutes.addSubscription);
   }
 

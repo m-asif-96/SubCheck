@@ -18,6 +18,32 @@ enum BillingCycle {
       orElse: () => BillingCycle.monthly,
     );
   }
+
+  /// Advances a [date] by this billing cycle.
+  /// Handles month-end date clamping (e.g. Jan 31 -> Feb 28/29) and leap years.
+  DateTime advance(DateTime date) {
+    switch (this) {
+      case BillingCycle.weekly:
+        return date.add(const Duration(days: 7));
+      case BillingCycle.monthly:
+        var newYear = date.year;
+        var newMonth = date.month + 1;
+        if (newMonth > 12) {
+          newYear += (newMonth - 1) ~/ 12;
+          newMonth = ((newMonth - 1) % 12) + 1;
+        }
+        final daysInNewMonth = DateTime(newYear, newMonth + 1, 0).day;
+        final newDay = date.day > daysInNewMonth ? daysInNewMonth : date.day;
+        return DateTime(newYear, newMonth, newDay, date.hour, date.minute, date.second, date.millisecond);
+      case BillingCycle.yearly:
+        final newYear = date.year + 1;
+        final daysInMonth = DateTime(newYear, date.month + 1, 0).day;
+        final newDay = date.day > daysInMonth ? daysInMonth : date.day;
+        return DateTime(newYear, date.month, newDay, date.hour, date.minute, date.second, date.millisecond);
+      case BillingCycle.custom:
+        return date.add(const Duration(days: 30));
+    }
+  }
 }
 
 enum SubscriptionCategory {
@@ -119,6 +145,51 @@ class SubscriptionModel {
   bool get isDueSoon => daysUntilPayment >= 0 && daysUntilPayment <= 7;
   bool get isDueToday => daysUntilPayment == 0;
   bool get isOverdue => daysUntilPayment < 0;
+
+  /// Whether this subscription's billing date has passed and requires auto-renewal rollover.
+  bool needsRollover({DateTime? targetDate}) {
+    if (!isActive) return false;
+    final now = targetDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final paymentDay = DateTime(nextPaymentDate.year, nextPaymentDate.month, nextPaymentDate.day);
+    return paymentDay.isBefore(today);
+  }
+
+  /// Calculates the next upcoming billing date that is on or after [targetDate] (defaults to today).
+  /// If the current [nextPaymentDate] is already in the future or today, returns it as is.
+  DateTime calculateRolledOverDate({DateTime? targetDate}) {
+    final now = targetDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var current = nextPaymentDate;
+
+    final currentDay = DateTime(current.year, current.month, current.day);
+    if (!currentDay.isBefore(today)) {
+      return current;
+    }
+
+    int iterations = 0;
+    while (DateTime(current.year, current.month, current.day).isBefore(today) && iterations < 500) {
+      current = billingCycle.advance(current);
+      iterations++;
+    }
+    return current;
+  }
+
+  /// Returns a copy of this subscription with [nextPaymentDate] rolled over to the current/upcoming cycle.
+  SubscriptionModel withRolledOverDate({DateTime? targetDate}) {
+    final rolled = calculateRolledOverDate(targetDate: targetDate);
+    if (rolled == nextPaymentDate) return this;
+    return copyWith(nextPaymentDate: rolled);
+  }
+
+  /// Manually advances the subscription by 1 billing cycle (e.g. "Mark as Paid").
+  SubscriptionModel advanceCycle({DateTime? targetDate}) {
+    final base = needsRollover(targetDate: targetDate)
+        ? calculateRolledOverDate(targetDate: targetDate)
+        : nextPaymentDate;
+    final nextDate = billingCycle.advance(base);
+    return copyWith(nextPaymentDate: nextDate);
+  }
 
   SubscriptionModel copyWith({
     String? id,

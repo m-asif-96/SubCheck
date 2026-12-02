@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/common/widgets/custom_snack_bar.dart';
 import '../../../../core/models/subscription_model.dart';
+import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
 
 class ServicePreset {
   final String name;
@@ -35,10 +36,13 @@ class AddEditSubscriptionController extends GetxController {
   final nextPaymentDate = DateTime.now().add(const Duration(days: 30)).obs;
   final selectedCategory = SubscriptionCategory.entertainment.obs;
   final reminderEnabled = true.obs;
+  final reminderDaysBefore = 1.obs;
   final brandColorHex = RxnString('#4F46E5');
   final isEditing = false.obs;
   final editingId = RxnString();
   final isLoading = false.obs;
+
+  bool get isPro => _mainApp.isPremium.value;
 
   final formKey = GlobalKey<FormState>();
 
@@ -87,9 +91,12 @@ class AddEditSubscriptionController extends GetxController {
       nextPaymentDate.value = args.nextPaymentDate;
       selectedCategory.value = args.category;
       reminderEnabled.value = args.reminderEnabled;
+      reminderDaysBefore.value = args.reminderDaysBefore ?? (isPro ? 2 : 1);
       brandColorHex.value = args.brandColorHex ?? '#4F46E5';
     } else if (args is ServicePreset) {
       selectPreset(args);
+    } else {
+      reminderDaysBefore.value = isPro ? 2 : 1;
     }
   }
 
@@ -113,12 +120,45 @@ class AddEditSubscriptionController extends GetxController {
     nextPaymentDate.value = date;
   }
 
-  void selectCurrency(String code, String symbol) {
+  void setReminderDays(int days, BuildContext context) {
+    if (days != 1 && !isPro) {
+      PremiumUpgradeDialog.show(
+        context: context,
+        title: 'Custom Multi-Day Reminders (Pro)',
+        message: 'Free tier includes standard 1-day advance reminders. Upgrade to Pro for custom 2, 3, or 7-day advance alerts.',
+        featureHighlight: 'reminders',
+      );
+      return;
+    }
+    reminderDaysBefore.value = days;
+  }
+
+  void selectCurrency(String code, String symbol, BuildContext context) {
+    if (code != _mainApp.currency.value && !isPro) {
+      PremiumUpgradeDialog.show(
+        context: context,
+        title: 'Multi-Currency Conversion (Pro)',
+        message: 'Free tier supports your default currency (${_mainApp.currency.value}). Upgrade to Pro to track subscriptions in any world currency with automatic conversion.',
+        featureHighlight: 'currency',
+      );
+      return;
+    }
     selectedCurrency.value = code;
     selectedCurrencySymbol.value = symbol;
   }
 
-  Future<void> saveSubscription() async {
+  Future<void> saveSubscription(BuildContext context) async {
+    // Check free subscription limit for new subscriptions
+    if (!isEditing.value && !_mainApp.canAddSubscription) {
+      PremiumUpgradeDialog.show(
+        context: context,
+        title: 'Subscription Limit Reached',
+        message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
+        featureHighlight: 'subscriptions',
+      );
+      return;
+    }
+
     final name = nameController.text.trim();
     final priceStr = priceController.text.trim().replaceAll(',', '.');
 
@@ -148,6 +188,7 @@ class AddEditSubscriptionController extends GetxController {
           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
           isActive: true,
           reminderEnabled: reminderEnabled.value,
+          reminderDaysBefore: reminderEnabled.value ? reminderDaysBefore.value : null,
           brandColorHex: brandColorHex.value,
         );
         await _mainApp.updateSubscription(updated);
@@ -165,6 +206,7 @@ class AddEditSubscriptionController extends GetxController {
           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
           isActive: true,
           reminderEnabled: reminderEnabled.value,
+          reminderDaysBefore: reminderEnabled.value ? reminderDaysBefore.value : null,
           brandColorHex: brandColorHex.value,
         );
         await _mainApp.addSubscription(newSub);

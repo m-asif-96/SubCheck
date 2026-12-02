@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../models/subscription_model.dart';
 import '../../services/api_client/repository/i_api_repository.dart';
+import '../../services/local_notification/local_notification_service.dart';
 
-class MainAppController extends GetxController {
+class MainAppController extends GetxController with WidgetsBindingObserver {
   final IApiRepository _apiRepository = Get.find<IApiRepository>();
+
+  LocalNotificationService get _notificationService =>
+      Get.isRegistered<LocalNotificationService>()
+          ? Get.find<LocalNotificationService>()
+          : LocalNotificationService();
 
   final themeMode = ThemeMode.system.obs;
   final currency = 'USD'.obs;
@@ -18,8 +24,22 @@ class MainAppController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     loadPreferences();
     loadSubscriptions();
+  }
+
+  @override
+  void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.onClose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      checkAndAutoRolloverSubscriptions();
+    }
   }
 
   Future<void> reloadAll() async {
@@ -51,8 +71,65 @@ class MainAppController extends GetxController {
     try {
       final list = await _apiRepository.getSubscriptions();
       subscriptions.assignAll(list);
+      await checkAndAutoRolloverSubscriptions();
+      await _syncNotifications();
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// Checks all active subscriptions and rolls over any overdue billing dates
+  /// to their next upcoming cycle on startup and app resume.
+  Future<int> checkAndAutoRolloverSubscriptions() async {
+    int rolledCount = 0;
+    final now = DateTime.now();
+    for (int i = 0; i < subscriptions.length; i++) {
+      final sub = subscriptions[i];
+      if (sub.isActive && sub.needsRollover(targetDate: now)) {
+        final rolledSub = sub.withRolledOverDate(targetDate: now);
+        await _apiRepository.updateSubscription(rolledSub);
+        subscriptions[i] = rolledSub;
+        rolledCount++;
+      }
+    }
+    if (rolledCount > 0) {
+      subscriptions.refresh();
+      await _syncNotifications();
+      debugPrint('[MainAppController] Auto-rolled over $rolledCount overdue subscription(s) to current cycle.');
+    }
+    return rolledCount;
+  }
+
+  /// Manually advances the subscription by 1 billing cycle (Mark as Paid action)
+  Future<SubscriptionModel?> markSubscriptionPaid(String id) async {
+    final index = subscriptions.indexWhere((s) => s.id == id);
+    if (index == -1) return null;
+
+    final sub = subscriptions[index];
+    final updated = sub.advanceCycle();
+
+    await _apiRepository.updateSubscription(updated);
+    subscriptions[index] = updated;
+    subscriptions.refresh();
+
+    // Targeted delta notification reschedule for this specific subscription
+    if (notificationsEnabled.value && updated.isActive && updated.reminderEnabled) {
+      await _notificationService.scheduleSubscriptionReminder(updated);
+    } else {
+      await _notificationService.cancelReminder(updated.id);
+    }
+
+    return updated;
+  }
+
+  Future<void> _syncNotifications() async {
+    try {
+      await _notificationService.syncAllReminders(
+        subscriptions,
+        notificationsEnabled: notificationsEnabled.value,
+      );
+    } catch (e) {
+      debugPrint('[MainAppController] Error syncing offline reminders: $e');
     }
   }
 
@@ -79,6 +156,7 @@ class MainAppController extends GetxController {
   void toggleNotifications(bool enabled) {
     notificationsEnabled.value = enabled;
     _saveCurrentPreferences();
+    _syncNotifications();
   }
 
   void setPremium(bool premium) {
@@ -117,8 +195,8 @@ class MainAppController extends GetxController {
   List<SubscriptionModel> get upcomingPayments {
     final active = activeSubscriptions;
     active.sort((a, b) => a.daysUntilPayment.compareTo(b.daysUntilPayment));
-    // Filter to next 30 days
-    return active.where((s) => s.daysUntilPayment >= 0 && s.daysUntilPayment <= 30).toList();
+    // Include overdue payments and payments due in next 30 days
+    return active.where((s) => s.daysUntilPayment <= 30).toList();
   }
 
   Map<SubscriptionCategory, double> get categoryBreakdown {
@@ -142,24 +220,63 @@ class MainAppController extends GetxController {
     return highestEntry.key;
   }
 
+  static const int freeSubscriptionLimit = 5;
+
+  /// Returns whether the user is eligible to add another subscription under current tier.
+  bool get canAddSubscription {
+    if (isPremium.value) return true;
+    return subscriptions.length < freeSubscriptionLimit;
+  }
+
   Future<void> addSubscription(SubscriptionModel sub) async {
     await _apiRepository.createSubscription(sub);
-    await loadSubscriptions();
+    subscriptions.add(sub);
+    subscriptions.refresh();
+
+    // Targeted delta notification schedule
+    if (notificationsEnabled.value && sub.isActive && sub.reminderEnabled) {
+      await _notificationService.scheduleSubscriptionReminder(sub);
+    }
   }
 
   Future<void> updateSubscription(SubscriptionModel sub) async {
     await _apiRepository.updateSubscription(sub);
-    await loadSubscriptions();
+    final index = subscriptions.indexWhere((s) => s.id == sub.id);
+    if (index != -1) {
+      subscriptions[index] = sub;
+      subscriptions.refresh();
+    } else {
+      subscriptions.add(sub);
+      subscriptions.refresh();
+    }
+
+    // Targeted delta notification reschedule
+    if (notificationsEnabled.value && sub.isActive && sub.reminderEnabled) {
+      await _notificationService.scheduleSubscriptionReminder(sub);
+    } else {
+      await _notificationService.cancelReminder(sub.id);
+    }
   }
 
   Future<void> deleteSubscription(String id) async {
+    await _notificationService.cancelReminder(id);
     await _apiRepository.deleteSubscription(id);
-    await loadSubscriptions();
+    subscriptions.removeWhere((s) => s.id == id);
+    subscriptions.refresh();
   }
 
   Future<void> toggleSubscriptionActive(String id) async {
-    await _apiRepository.toggleSubscriptionStatus(id);
-    await loadSubscriptions();
+    final updated = await _apiRepository.toggleSubscriptionStatus(id);
+    final index = subscriptions.indexWhere((s) => s.id == id);
+    if (index != -1) {
+      subscriptions[index] = updated;
+      subscriptions.refresh();
+    }
+    if (notificationsEnabled.value && updated.isActive && updated.reminderEnabled) {
+      await _notificationService.scheduleSubscriptionReminder(updated);
+    } else {
+      await _notificationService.cancelReminder(updated.id);
+    }
   }
 
   Future<void> loadSampleSubscriptions() async {
@@ -168,6 +285,7 @@ class MainAppController extends GetxController {
   }
 
   Future<void> clearAllSubscriptions() async {
+    await _notificationService.cancelAllReminders();
     await _apiRepository.clearAllSubscriptions();
     await loadSubscriptions();
   }

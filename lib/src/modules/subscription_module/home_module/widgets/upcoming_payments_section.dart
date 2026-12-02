@@ -10,6 +10,7 @@ class UpcomingPaymentsSection extends StatelessWidget {
   final List<SubscriptionModel> subscriptions;
   final VoidCallback onSeeAllTap;
   final Function(SubscriptionModel) onSubscriptionTap;
+  final Function(SubscriptionModel)? onMarkPaid;
   final VoidCallback onAddTap;
 
   const UpcomingPaymentsSection({
@@ -17,6 +18,7 @@ class UpcomingPaymentsSection extends StatelessWidget {
     required this.subscriptions,
     required this.onSeeAllTap,
     required this.onSubscriptionTap,
+    this.onMarkPaid,
     required this.onAddTap,
   });
 
@@ -106,6 +108,7 @@ class UpcomingPaymentsSection extends StatelessWidget {
               return UpcomingSubscriptionTile(
                 subscription: sub,
                 onTap: () => onSubscriptionTap(sub),
+                onMarkPaid: onMarkPaid != null ? () => onMarkPaid!(sub) : null,
               );
             },
           ),

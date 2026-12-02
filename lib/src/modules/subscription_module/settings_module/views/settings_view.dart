@@ -94,16 +94,33 @@ class SettingsView extends GetView<SettingsController> {
                   ),
 
                   // Notification Toggle
-                  Obx(() => SettingsTile(
-                        icon: Icons.notifications_active_rounded,
-                        iconColor: AppColors.accent,
-                        title: 'Renewal Alerts',
-                        subtitle: 'Remind 2 days before due date',
-                        trailing: Switch.adaptive(
-                          value: controller.mainApp.notificationsEnabled.value,
-                          activeTrackColor: AppColors.accent,
-                          onChanged: controller.toggleNotifications,
-                        ),
+                  Obx(() => Column(
+                        children: [
+                          SettingsTile(
+                            icon: Icons.notifications_active_rounded,
+                            iconColor: AppColors.accent,
+                            title: 'Renewal Alerts',
+                            subtitle: 'Offline device alarm 2 days before due date',
+                            trailing: Switch.adaptive(
+                              value: controller.mainApp.notificationsEnabled.value,
+                              activeTrackColor: AppColors.accent,
+                              onChanged: controller.toggleNotifications,
+                            ),
+                          ),
+                          if (controller.mainApp.notificationsEnabled.value) ...[
+                            Divider(
+                              height: 1,
+                              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                            ),
+                            SettingsTile(
+                              icon: Icons.notification_important_rounded,
+                              iconColor: AppColors.warning,
+                              title: 'Test Offline Notification',
+                              subtitle: 'Trigger instant sample alarm ("Netflix renews in 2 days")',
+                              onTap: controller.triggerTestNotification,
+                            ),
+                          ],
+                        ],
                       )),
                 ],
               ),

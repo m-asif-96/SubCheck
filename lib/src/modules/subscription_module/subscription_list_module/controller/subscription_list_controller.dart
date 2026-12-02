@@ -4,6 +4,8 @@ import '../../../../core/common/main_app_controller/main_app_controller.dart';
 import '../../../../core/common/widgets/custom_snack_bar.dart';
 import '../../../../core/models/subscription_model.dart';
 import '../../../../core/routes/app_pages.dart';
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
 
 class SubscriptionListController extends GetxController {
   final MainAppController _mainApp = Get.find<MainAppController>();
@@ -74,8 +76,33 @@ class SubscriptionListController extends GetxController {
     Get.toNamed(AppRoutes.editSubscription, arguments: subscription);
   }
 
-  void openAddSubscription() {
+  void openAddSubscription([BuildContext? context]) {
+    if (!_mainApp.canAddSubscription) {
+      if (context != null) {
+        PremiumUpgradeDialog.show(
+          context: context,
+          title: 'Subscription Limit Reached',
+          message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
+          featureHighlight: 'subscriptions',
+        );
+        return;
+      }
+    }
     Get.toNamed(AppRoutes.addSubscription);
+  }
+
+  Future<void> markAsPaid(SubscriptionModel subscription) async {
+    try {
+      final updated = await _mainApp.markSubscriptionPaid(subscription.id);
+      final nextDateStr = updated != null
+          ? CurrencyFormatter.formatShortDate(updated.nextPaymentDate)
+          : 'next cycle';
+      CustomSnackBar.showSuccess(
+        'Marked "${subscription.name}" as paid! Next due: $nextDateStr',
+      );
+    } catch (e) {
+      CustomSnackBar.showError('Could not advance billing cycle');
+    }
   }
 
   Future<void> toggleSubscriptionStatus(String id) async {

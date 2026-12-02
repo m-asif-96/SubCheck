@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
 import '../../../../core/utils/custom_widgets/quick_start_presets_widget.dart';
+import '../../../../core/common/widgets/non_personalized_banner_ad.dart';
 import '../controller/subscription_list_controller.dart';
 import '../widgets/subscription_list_tile.dart';
 
@@ -38,10 +39,12 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, size: 26, color: AppColors.primary),
-            onPressed: controller.openAddSubscription,
-            tooltip: 'Add Subscription',
+          Builder(
+            builder: (btnContext) => IconButton(
+              icon: const Icon(Icons.add_rounded, size: 26, color: AppColors.primary),
+              onPressed: () => controller.openAddSubscription(btnContext),
+              tooltip: 'Add Subscription',
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -191,6 +194,9 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
 
           const SizedBox(height: 6),
 
+          // Non-personalized banner ad for free tier users
+          const NonPersonalizedBannerAd(),
+
           // 2. Subscription List
           Expanded(
             child: Obx(() {
@@ -240,6 +246,7 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
                     onTap: () => controller.openEditSubscription(sub),
                     onToggleStatus: () => controller.toggleSubscriptionStatus(sub.id),
                     onDelete: () => controller.deleteSubscription(sub.id),
+                    onMarkPaid: () => controller.markAsPaid(sub),
                   );
                 },
               );

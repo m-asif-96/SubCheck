@@ -10,6 +10,8 @@ class BackupRestoreDialogs {
     required int subscriptionsCount,
     required Future<void> Function({String? password}) onExportFile,
     required Future<void> Function({String? password}) onCopyJson,
+    bool isPremium = true,
+    VoidCallback? onUpgradePro,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     bool encrypt = false;
@@ -124,6 +126,12 @@ class BackupRestoreDialogs {
                                   value: encrypt,
                                   activeTrackColor: AppColors.primary,
                                   onChanged: (val) {
+                                    if (val && !isPremium) {
+                                      if (onUpgradePro != null) {
+                                        onUpgradePro();
+                                      }
+                                      return;
+                                    }
                                     setState(() {
                                       encrypt = val;
                                     });

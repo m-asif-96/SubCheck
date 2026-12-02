@@ -398,6 +398,140 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                       ),
                     ),
 
+                    const SizedBox(height: 18),
+
+                    // 7. Offline Renewal Reminder Options
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.notifications_active_rounded,
+                                  size: 20,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Renewal Alert',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Offline device alarm before renewal',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Obx(() => Switch.adaptive(
+                                    value: controller.reminderEnabled.value,
+                                    activeTrackColor: AppColors.accent,
+                                    onChanged: (val) => controller.reminderEnabled.value = val,
+                                  )),
+                            ],
+                          ),
+                          Obx(() {
+                            if (!controller.reminderEnabled.value) return const SizedBox.shrink();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 12),
+                                Divider(
+                                  height: 1,
+                                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Remind in advance:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (!controller.isPro)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amber.withValues(alpha: 0.2),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Text(
+                                          'Free: 1 Day',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.amber,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [1, 2, 3, 7].map((days) {
+                                      final isSelected = controller.reminderDaysBefore.value == days;
+                                      final isProOnly = days > 1 && !controller.isPro;
+
+                                      return Padding(
+                                        padding: const EdgeInsets.only(right: 8),
+                                        child: ChoiceChip(
+                                          label: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(days == 1 ? '1 day before' : '$days days before'),
+                                              if (isProOnly) ...[
+                                                const SizedBox(width: 4),
+                                                const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+                                              ],
+                                            ],
+                                          ),
+                                          selected: isSelected,
+                                          selectedColor: AppColors.accent.withValues(alpha: 0.25),
+                                          onSelected: (_) => controller.setReminderDays(days, context),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -420,7 +554,7 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                         ? AppConstants.btnUpdateSubscription
                         : AppConstants.btnSaveSubscription,
                     isLoading: controller.isLoading.value,
-                    onPressed: controller.saveSubscription,
+                    onPressed: () => controller.saveSubscription(context),
                   )),
             ),
           ],
@@ -497,16 +631,27 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                         ),
                         trailing: isSelected
                             ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                            : Text(
-                                opt['code']!,
-                                style: TextStyle(
-                                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (opt['code'] != controller.selectedCurrency.value && !controller.isPro) ...[
+                                    const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Text(
+                                    opt['code']!,
+                                    style: TextStyle(
+                                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                         onTap: () {
-                          controller.selectCurrency(opt['code']!, opt['symbol']!);
-                          Navigator.pop(context);
+                          controller.selectCurrency(opt['code']!, opt['symbol']!, context);
+                          if (controller.isPro || opt['code'] == controller.selectedCurrency.value) {
+                            Navigator.pop(context);
+                          }
                         },
                       );
                     },

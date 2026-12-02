@@ -1,17 +1,11 @@
-class PushNotificationService {
-  Future<void> initialize() async {
-    // Push notification bootstrap (Firebase / Local Notifications)
-  }
+import '../local_notification/local_notification_service.dart';
 
-  Future<void> schedulePaymentReminder({
-    required String subscriptionId,
-    required String title,
-    required DateTime paymentDate,
-  }) async {
-    // Schedule local notification reminder
-  }
-
-  Future<void> cancelReminder(String subscriptionId) async {
-    // Cancel scheduled reminder
-  }
+/// Legacy facade for [PushNotificationService].
+///
+/// Since SubCheck is 100% serverless, private, and offline with no user login,
+/// cloud push notifications (FCM) cannot operate. This service extends [LocalNotificationService]
+/// to schedule device alarms and reminders completely offline using `flutter_local_notifications`
+/// and `timezone` with zero cellular/Wi-Fi data and guaranteed privacy.
+class PushNotificationService extends LocalNotificationService {
+  PushNotificationService({super.notificationsPlugin});
 }
