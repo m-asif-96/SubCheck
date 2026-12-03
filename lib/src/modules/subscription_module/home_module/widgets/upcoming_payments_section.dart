@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
-import 'upcoming_subscription_tile.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/empty_state_widget.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/quick_start_presets_widget.dart';
+import 'package:sub_check/src/modules/subscription_module/home_module/widgets/upcoming_subscription_tile.dart';
 
 class UpcomingPaymentsSection extends StatelessWidget {
   final List<SubscriptionModel> subscriptions;
   final VoidCallback onSeeAllTap;
   final Function(SubscriptionModel) onSubscriptionTap;
+  final Function(SubscriptionModel)? onMarkPaid;
   final VoidCallback onAddTap;
 
   const UpcomingPaymentsSection({
@@ -16,6 +18,7 @@ class UpcomingPaymentsSection extends StatelessWidget {
     required this.subscriptions,
     required this.onSeeAllTap,
     required this.onSubscriptionTap,
+    this.onMarkPaid,
     required this.onAddTap,
   });
 
@@ -82,12 +85,18 @@ class UpcomingPaymentsSection extends StatelessWidget {
 
         // List or Empty State
         if (subscriptions.isEmpty)
-          EmptyStateWidget(
-            icon: Icons.calendar_today_outlined,
-            title: 'No upcoming renewals',
-            description: 'You have no payments due in the next 30 days.',
-            buttonText: 'Add Subscription',
-            onButtonPressed: onAddTap,
+          Column(
+            children: [
+              EmptyStateWidget(
+                icon: Icons.calendar_today_outlined,
+                title: 'No Upcoming Payments',
+                description: 'Nothing is due in the next 30 days.',
+                buttonText: 'Add Subscription',
+                onButtonPressed: onAddTap,
+              ),
+              const SizedBox(height: 12),
+              const QuickStartPresetsWidget(),
+            ],
           )
         else
           ListView.builder(
@@ -99,6 +108,7 @@ class UpcomingPaymentsSection extends StatelessWidget {
               return UpcomingSubscriptionTile(
                 subscription: sub,
                 onTap: () => onSubscriptionTap(sub),
+                onMarkPaid: onMarkPaid != null ? () => onMarkPaid!(sub) : null,
               );
             },
           ),

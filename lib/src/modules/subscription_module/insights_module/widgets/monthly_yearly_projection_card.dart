@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
 
 class MonthlyYearlyProjectionCard extends StatelessWidget {
   final double monthlySpend;
@@ -53,6 +53,8 @@ class MonthlyYearlyProjectionCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   CurrencyFormatter.formatExact(monthlySpend, symbol: currencySymbol),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -107,6 +109,8 @@ class MonthlyYearlyProjectionCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   CurrencyFormatter.formatExact(yearlySpend, symbol: currencySymbol),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,

@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/custom_widgets/custom_button.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_button.dart';
 
 class PremiumBannerCard extends StatelessWidget {
   final bool isPremium;
   final VoidCallback onUpgrade;
+  final VoidCallback onCancel;
 
   const PremiumBannerCard({
     super.key,
     required this.isPremium,
     required this.onUpgrade,
+    required this.onCancel,
   });
 
   @override
@@ -84,7 +86,7 @@ class PremiumBannerCard extends StatelessWidget {
               borderRadius: 14,
               variant: ButtonVariant.secondary,
             )
-          else
+          else ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
@@ -107,6 +109,24 @@ class PremiumBannerCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onCancel,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.zero,
+              ),
+              child: const Text(
+                'Cancel Subscription',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                  decorationColor: Colors.white,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

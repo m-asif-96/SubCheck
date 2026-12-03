@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/common/widgets/custom_snack_bar.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/routes/app_pages.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
 
 class SubscriptionListController extends GetxController {
   final MainAppController _mainApp = Get.find<MainAppController>();
@@ -31,6 +33,8 @@ class SubscriptionListController extends GetxController {
     selectedSort.value = sort;
   }
 
+  String get currency => _mainApp.currency.value;
+
   List<SubscriptionModel> get filteredSubscriptions {
     final query = searchQuery.value;
     final filter = selectedFilter.value;
@@ -53,10 +57,10 @@ class SubscriptionListController extends GetxController {
     // Sorting
     switch (selectedSort.value) {
       case 'price_desc':
-        list.sort((a, b) => b.monthlyEquivalent.compareTo(a.monthlyEquivalent));
+        list.sort((a, b) => b.monthlyEquivalentIn(currency).compareTo(a.monthlyEquivalentIn(currency)));
         break;
       case 'price_asc':
-        list.sort((a, b) => a.monthlyEquivalent.compareTo(b.monthlyEquivalent));
+        list.sort((a, b) => a.monthlyEquivalentIn(currency).compareTo(b.monthlyEquivalentIn(currency)));
         break;
       case 'name':
         list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -74,8 +78,28 @@ class SubscriptionListController extends GetxController {
     Get.toNamed(AppRoutes.editSubscription, arguments: subscription);
   }
 
-  void openAddSubscription() {
+  void openAddSubscription([BuildContext? context]) {
+    if (!_mainApp.canAddSubscription) {
+      if (context != null) {
+        PremiumUpgradeDialog.showLimitReached(context);
+        return;
+      }
+    }
     Get.toNamed(AppRoutes.addSubscription);
+  }
+
+  Future<void> markAsPaid(SubscriptionModel subscription) async {
+    try {
+      final updated = await _mainApp.markSubscriptionPaid(subscription.id);
+      final nextDateStr = updated != null
+          ? CurrencyFormatter.formatShortDate(updated.nextPaymentDate)
+          : 'next cycle';
+      CustomSnackBar.showSuccess(
+        'Marked "${subscription.name}" as paid! Next due: $nextDateStr',
+      );
+    } catch (e) {
+      CustomSnackBar.showError('Could not advance billing cycle');
+    }
   }
 
   Future<void> toggleSubscriptionStatus(String id) async {

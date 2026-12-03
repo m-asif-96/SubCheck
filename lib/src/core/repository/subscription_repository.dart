@@ -1,13 +1,12 @@
 import 'package:get/get.dart';
-import '../../../models/subscription_model.dart';
-import '../../hive_storage/hive_storage_service.dart';
-import 'base_api_repository.dart';
-import 'i_api_repository.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/services/hive_storage/hive_storage_service.dart';
+import 'package:sub_check/src/core/repository/i_subscription_repository.dart';
 
-class ApiRepository extends BaseApiRepository implements IApiRepository {
+class SubscriptionRepository implements ISubscriptionRepository {
   final HiveStorageService _hiveStorage;
 
-  ApiRepository(super.apiClient, [HiveStorageService? hiveStorage])
+  SubscriptionRepository([HiveStorageService? hiveStorage])
       : _hiveStorage = hiveStorage ?? Get.find<HiveStorageService>();
 
   @override
@@ -55,6 +54,16 @@ class ApiRepository extends BaseApiRepository implements IApiRepository {
   }
 
   @override
+  Future<void> clearAllSubscriptions() async {
+    await _hiveStorage.clearAllSubscriptions();
+  }
+
+  @override
+  Future<void> seedDemoSubscriptions() async {
+    await _hiveStorage.seedDemoSubscriptions();
+  }
+
+  @override
   Future<Map<String, dynamic>> getUserPreferences() async {
     return _hiveStorage.getAllPreferences();
   }
@@ -62,5 +71,15 @@ class ApiRepository extends BaseApiRepository implements IApiRepository {
   @override
   Future<void> saveUserPreferences(Map<String, dynamic> prefs) async {
     await _hiveStorage.saveAllPreferences(prefs);
+  }
+
+  @override
+  bool getHasSeenOnboarding() {
+    return _hiveStorage.hasSeenOnboarding;
+  }
+
+  @override
+  Future<void> setHasSeenOnboarding(bool seen) async {
+    await _hiveStorage.setHasSeenOnboarding(seen);
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/models/subscription_model.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
 
 class CategorySelectorWidget extends StatelessWidget {
   final SubscriptionCategory selected;

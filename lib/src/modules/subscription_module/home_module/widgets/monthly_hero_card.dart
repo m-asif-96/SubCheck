@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
 
 class MonthlyHeroCard extends StatelessWidget {
   final double monthlySpend;

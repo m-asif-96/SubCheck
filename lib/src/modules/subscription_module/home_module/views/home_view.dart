@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../controller/home_controller.dart';
-import '../widgets/monthly_hero_card.dart';
-import '../widgets/upcoming_payments_section.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/common/widgets/non_personalized_banner_ad.dart';
+import 'package:sub_check/src/modules/subscription_module/home_module/controller/home_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/home_module/widgets/monthly_hero_card.dart';
+import 'package:sub_check/src/modules/subscription_module/home_module/widgets/upcoming_payments_section.dart';
 
 class HomeView extends GetView<HomeController> {
   const HomeView({super.key});
@@ -50,7 +51,7 @@ class HomeView extends GetView<HomeController> {
         ),
         actions: [
           IconButton(
-            onPressed: controller.mainApp.toggleTheme,
+            onPressed: () => controller.mainApp.toggleTheme(isCurrentlyDark: isDark),
             icon: Icon(
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
@@ -82,17 +83,23 @@ class HomeView extends GetView<HomeController> {
                   yearlySpend: yearlySpend,
                   activeCount: activeCount,
                   currencySymbol: currencySymbol,
-                  onInsightsTap: controller.openAllSubscriptions,
+                  onInsightsTap: controller.openInsights,
                 ),
 
-                const SizedBox(height: 28),
+                // Banner for free users; takes no space until an ad loads
+                const NonPersonalizedBannerAd(padding: EdgeInsets.only(top: 12)),
+
+                const SizedBox(height: 16),
 
                 // 2. Upcoming Payments Section
-                UpcomingPaymentsSection(
-                  subscriptions: upcomingList,
-                  onSeeAllTap: controller.openAllSubscriptions,
-                  onSubscriptionTap: controller.openEditSubscription,
-                  onAddTap: controller.openAddSubscription,
+                Builder(
+                  builder: (ctx) => UpcomingPaymentsSection(
+                    subscriptions: upcomingList,
+                    onSeeAllTap: controller.openAllSubscriptions,
+                    onSubscriptionTap: controller.openEditSubscription,
+                    onMarkPaid: controller.markAsPaid,
+                    onAddTap: () => controller.openAddSubscription(ctx),
+                  ),
                 ),
 
                 const SizedBox(height: 80), // Padding for bottom bar & FAB

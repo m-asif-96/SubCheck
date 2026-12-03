@@ -1,30 +1,46 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/brand_avatar.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
+import 'package:get/get.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/brand_avatar.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
 
 class UpcomingSubscriptionTile extends StatelessWidget {
   final SubscriptionModel subscription;
   final VoidCallback? onTap;
+  final VoidCallback? onMarkPaid;
 
   const UpcomingSubscriptionTile({
     super.key,
     required this.subscription,
     this.onTap,
+    this.onMarkPaid,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    String targetCurrency = 'USD';
+    String targetSymbol = '\$';
+    if (Get.isRegistered<MainAppController>()) {
+      final mainApp = Get.find<MainAppController>();
+      targetCurrency = mainApp.currency.value;
+      targetSymbol = mainApp.currencySymbol.value;
+    }
+    final isDifferentCurrency = subscription.currency.toUpperCase() != targetCurrency.toUpperCase();
     final days = subscription.daysUntilPayment;
 
     Color badgeBg;
     Color badgeFg;
     String badgeText;
 
-    if (days == 0) {
+    if (days < 0) {
+      badgeBg = AppColors.danger.withValues(alpha: 0.15);
+      badgeFg = AppColors.danger;
+      badgeText = 'Overdue (${days.abs()}d)';
+    } else if (days == 0) {
       badgeBg = AppColors.danger.withValues(alpha: 0.12);
       badgeFg = AppColors.danger;
       badgeText = 'Due Today';
@@ -129,7 +145,9 @@ class UpcomingSubscriptionTile extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                '/${subscription.billingCycle.shortLabel}',
+                isDifferentCurrency
+                    ? '/${subscription.billingCycle.shortLabel} (≈ $targetSymbol${subscription.monthlyEquivalentIn(targetCurrency).toStringAsFixed(0)})'
+                    : '/${subscription.billingCycle.shortLabel}',
                 style: TextStyle(
                   fontSize: 11,
                   color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
@@ -138,6 +156,19 @@ class UpcomingSubscriptionTile extends StatelessWidget {
               ),
             ],
           ),
+
+          if (onMarkPaid != null) ...[
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.check_circle_outline_rounded),
+              color: AppColors.accent,
+              tooltip: 'Mark as Paid',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onMarkPaid,
+            ),
+          ],
         ],
       ),
     );

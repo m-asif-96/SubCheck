@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
-import '../controller/subscription_list_controller.dart';
-import '../widgets/subscription_list_tile.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/empty_state_widget.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/quick_start_presets_widget.dart';
+import 'package:sub_check/src/core/common/widgets/non_personalized_banner_ad.dart';
+import 'package:sub_check/src/modules/subscription_module/subscription_list_module/controller/subscription_list_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/subscription_list_module/widgets/subscription_list_tile.dart';
 
 class SubscriptionListView extends GetView<SubscriptionListController> {
   const SubscriptionListView({super.key});
@@ -37,10 +39,12 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, size: 26, color: AppColors.primary),
-            onPressed: controller.openAddSubscription,
-            tooltip: 'Add Subscription',
+          Builder(
+            builder: (btnContext) => IconButton(
+              icon: const Icon(Icons.add_rounded, size: 26, color: AppColors.primary),
+              onPressed: () => controller.openAddSubscription(btnContext),
+              tooltip: 'Add Subscription',
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -190,20 +194,46 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
 
           const SizedBox(height: 6),
 
+          // Banner for free users; takes no space until an ad loads
+          const NonPersonalizedBannerAd(),
+
           // 2. Subscription List
           Expanded(
             child: Obx(() {
               final list = controller.filteredSubscriptions;
+              // Observed so tiles refresh when the default currency changes.
+              final currency = controller.currency;
 
               if (list.isEmpty) {
-                return EmptyStateWidget(
-                  icon: Icons.search_off_rounded,
-                  title: AppConstants.emptySubscriptionsTitle,
-                  description: controller.searchQuery.value.isNotEmpty
-                      ? 'No subscriptions match "${controller.searchQuery.value}".'
-                      : AppConstants.emptySubscriptionsDesc,
-                  buttonText: 'Add Subscription',
-                  onButtonPressed: controller.openAddSubscription,
+                final isSearching = controller.searchQuery.value.isNotEmpty;
+                final isFiltered = controller.selectedFilter.value != 'All';
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      EmptyStateWidget(
+                        icon: isSearching ? Icons.search_off_rounded : Icons.inbox_outlined,
+                        title: isSearching
+                            ? 'No subscriptions found'
+                            : (isFiltered
+                                ? 'No ${controller.selectedFilter.value.toLowerCase()} subscriptions'
+                                : AppConstants.emptySubscriptionsTitle),
+                        description: isSearching
+                            ? 'No subscriptions match "${controller.searchQuery.value}".'
+                            : (isFiltered
+                                ? 'You don\'t have any ${controller.selectedFilter.value.toLowerCase()} subscriptions.'
+                                : AppConstants.emptySubscriptionsDesc),
+                        buttonText: (isSearching || isFiltered) ? null : 'Add Subscription',
+                        onButtonPressed: (isSearching || isFiltered) ? null : controller.openAddSubscription,
+                      ),
+                      if (!isSearching && !isFiltered) ...[
+                        const SizedBox(height: 12),
+                        const QuickStartPresetsWidget(),
+                        const SizedBox(height: 36),
+                      ],
+                    ],
+                  ),
                 );
               }
 
@@ -214,10 +244,12 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
                 itemBuilder: (context, index) {
                   final sub = list[index];
                   return SubscriptionListTile(
+                    key: ValueKey('${sub.id}_$currency'),
                     subscription: sub,
                     onTap: () => controller.openEditSubscription(sub),
                     onToggleStatus: () => controller.toggleSubscriptionStatus(sub.id),
                     onDelete: () => controller.deleteSubscription(sub.id),
+                    onMarkPaid: () => controller.markAsPaid(sub),
                   );
                 },
               );

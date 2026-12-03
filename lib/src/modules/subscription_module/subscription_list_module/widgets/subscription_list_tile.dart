@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/brand_avatar.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
+import 'package:get/get.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/brand_avatar.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
 
 class SubscriptionListTile extends StatelessWidget {
   final SubscriptionModel subscription;
   final VoidCallback onTap;
   final VoidCallback onToggleStatus;
   final VoidCallback onDelete;
+  final VoidCallback? onMarkPaid;
 
   const SubscriptionListTile({
     super.key,
@@ -17,16 +20,52 @@ class SubscriptionListTile extends StatelessWidget {
     required this.onTap,
     required this.onToggleStatus,
     required this.onDelete,
+    this.onMarkPaid,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    String targetCurrency = 'USD';
+    String targetSymbol = '\$';
+    if (Get.isRegistered<MainAppController>()) {
+      final mainApp = Get.find<MainAppController>();
+      targetCurrency = mainApp.currency.value;
+      targetSymbol = mainApp.currencySymbol.value;
+    }
+    final isDifferentCurrency = subscription.currency.toUpperCase() != targetCurrency.toUpperCase();
+    final monthlyDisplay = isDifferentCurrency
+        ? '≈ $targetSymbol${subscription.monthlyEquivalentIn(targetCurrency).toStringAsFixed(2)}/mo'
+        : '≈ ${subscription.currencySymbol}${subscription.monthlyEquivalent.toStringAsFixed(2)}/mo';
 
     return Dismissible(
       key: Key('sub_${subscription.id}'),
-      direction: DismissDirection.endToStart,
+      direction: onMarkPaid != null ? DismissDirection.horizontal : DismissDirection.endToStart,
       background: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppColors.accent,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 22),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 24),
+            SizedBox(width: 8),
+            Text(
+              'Mark as Paid',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: AppColors.danger,
@@ -51,6 +90,10 @@ class SubscriptionListTile extends StatelessWidget {
         ),
       ),
       confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onMarkPaid?.call();
+          return false;
+        }
         return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -161,12 +204,16 @@ class SubscriptionListTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${subscription.category.label} • Renews ${CurrencyFormatter.formatShortDate(subscription.nextPaymentDate)}',
+                    subscription.isOverdue
+                        ? '${subscription.category.label} • Overdue (${subscription.daysUntilPayment.abs()}d ago)'
+                        : '${subscription.category.label} • Renews ${CurrencyFormatter.formatShortDate(subscription.nextPaymentDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      color: subscription.isOverdue
+                          ? AppColors.danger
+                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -204,7 +251,7 @@ class SubscriptionListTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    '≈ ${subscription.currencySymbol}${subscription.monthlyEquivalent.toStringAsFixed(2)}/mo',
+                    monthlyDisplay,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,

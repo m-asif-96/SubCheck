@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/models/subscription_model.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
 
 class CategorySpendingItem {
   final SubscriptionCategory category;

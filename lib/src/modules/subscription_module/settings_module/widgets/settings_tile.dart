@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
 
 class SettingsTile extends StatelessWidget {
   final IconData icon;

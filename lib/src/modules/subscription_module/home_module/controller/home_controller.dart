@@ -1,7 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/routes/app_pages.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
+import 'package:sub_check/src/modules/subscription_module/dashboard_module/controller/dashboard_controller.dart';
 
 class HomeController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
@@ -23,12 +28,43 @@ class HomeController extends GetxController {
     }
   }
 
-  void openAddSubscription() {
+  /// Manually marks a subscription as paid and advances its billing cycle
+  Future<void> markAsPaid(SubscriptionModel subscription) async {
+    final updated = await mainApp.markSubscriptionPaid(subscription.id);
+    final nextDateStr = updated != null
+        ? CurrencyFormatter.formatShortDate(updated.nextPaymentDate)
+        : 'next cycle';
+    CustomSnackBar.showSuccess(
+      'Marked "${subscription.name}" as paid! Next due: $nextDateStr',
+    );
+  }
+
+  void openAddSubscription([BuildContext? context]) {
+    if (!mainApp.canAddSubscription) {
+      if (context != null) {
+        PremiumUpgradeDialog.showLimitReached(context);
+        return;
+      }
+    }
     Get.toNamed(AppRoutes.addSubscription);
   }
 
+  /// Switches tab to Subscriptions (Tab 1) instead of pushing duplicate route
   void openAllSubscriptions() {
-    Get.toNamed(AppRoutes.subscriptions);
+    if (Get.isRegistered<DashboardController>()) {
+      Get.find<DashboardController>().changeTab(1);
+    } else {
+      Get.toNamed(AppRoutes.subscriptions);
+    }
+  }
+
+  /// Switches tab to Insights (Tab 2) instead of pushing duplicate route
+  void openInsights() {
+    if (Get.isRegistered<DashboardController>()) {
+      Get.find<DashboardController>().changeTab(2);
+    } else {
+      Get.toNamed(AppRoutes.insights);
+    }
   }
 
   void openEditSubscription(SubscriptionModel subscription) {

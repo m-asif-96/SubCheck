@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
-import '../controller/insights_controller.dart';
-import '../widgets/category_pie_chart_widget.dart';
-import '../widgets/monthly_yearly_projection_card.dart';
-import '../widgets/top_category_highlight_card.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/empty_state_widget.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/controller/insights_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/widgets/category_pie_chart_widget.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/widgets/monthly_yearly_projection_card.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/widgets/top_category_highlight_card.dart';
 
 class InsightsView extends GetView<InsightsController> {
   const InsightsView({super.key});
