@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
 
 class CustomSnackBar {
   static void showSuccess(String message, {String title = 'Success'}) {

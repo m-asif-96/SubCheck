@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../models/subscription_model.dart';
-import '../../services/api_client/repository/i_api_repository.dart';
-import '../../services/local_notification/local_notification_service.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/repository/i_subscription_repository.dart';
+import 'package:sub_check/src/core/services/local_notification/local_notification_service.dart';
 
 class MainAppController extends GetxController with WidgetsBindingObserver {
-  final IApiRepository _apiRepository = Get.find<IApiRepository>();
+  final ISubscriptionRepository _repository = Get.find<ISubscriptionRepository>();
 
   LocalNotificationService get _notificationService =>
       Get.isRegistered<LocalNotificationService>()
@@ -17,6 +19,11 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
   final currencySymbol = '\$'.obs;
   final isPremium = false.obs;
   final notificationsEnabled = true.obs;
+
+  final _preferencesLoaded = Completer<void>();
+
+  /// Completes after the first preference read, when [isPremium] is trustworthy.
+  Future<void> get preferencesLoaded => _preferencesLoaded.future;
 
   final subscriptions = <SubscriptionModel>[].obs;
   final isLoading = false.obs;
@@ -38,18 +45,26 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      checkAndAutoRolloverSubscriptions();
+      _refreshOnResume();
+    }
+  }
+
+  /// Resyncs even without a rollover, in case the device timezone changed.
+  Future<void> _refreshOnResume() async {
+    if (await checkAndAutoRolloverSubscriptions() == 0) {
+      await _syncNotifications();
     }
   }
 
   Future<void> reloadAll() async {
     await loadPreferences();
+    Get.changeThemeMode(themeMode.value);
     await loadSubscriptions();
   }
 
   Future<void> loadPreferences() async {
     try {
-      final prefs = await _apiRepository.getUserPreferences();
+      final prefs = await _repository.getUserPreferences();
       currency.value = prefs['currency'] as String? ?? 'USD';
       currencySymbol.value = prefs['currencySymbol'] as String? ?? '\$';
       isPremium.value = prefs['isPremium'] as bool? ?? false;
@@ -64,12 +79,13 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
         themeMode.value = ThemeMode.system;
       }
     } catch (_) {}
+    if (!_preferencesLoaded.isCompleted) _preferencesLoaded.complete();
   }
 
   Future<void> loadSubscriptions() async {
     isLoading.value = true;
     try {
-      final list = await _apiRepository.getSubscriptions();
+      final list = await _repository.getSubscriptions();
       subscriptions.assignAll(list);
       await checkAndAutoRolloverSubscriptions();
       await _syncNotifications();
@@ -87,7 +103,7 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
       final sub = subscriptions[i];
       if (sub.isActive && sub.needsRollover(targetDate: now)) {
         final rolledSub = sub.withRolledOverDate(targetDate: now);
-        await _apiRepository.updateSubscription(rolledSub);
+        await _repository.updateSubscription(rolledSub);
         subscriptions[i] = rolledSub;
         rolledCount++;
       }
@@ -108,25 +124,21 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
     final sub = subscriptions[index];
     final updated = sub.advanceCycle();
 
-    await _apiRepository.updateSubscription(updated);
+    await _repository.updateSubscription(updated);
     subscriptions[index] = updated;
     subscriptions.refresh();
 
-    // Targeted delta notification reschedule for this specific subscription
-    if (notificationsEnabled.value && updated.isActive && updated.reminderEnabled) {
-      await _notificationService.scheduleSubscriptionReminder(updated);
-    } else {
-      await _notificationService.cancelReminder(updated.id);
-    }
+    await _syncNotifications();
 
     return updated;
   }
 
-  Future<void> _syncNotifications() async {
+  Future<void> _syncNotifications({String? changedId}) async {
     try {
       await _notificationService.syncAllReminders(
         subscriptions,
         notificationsEnabled: notificationsEnabled.value,
+        changedSubscriptionId: changedId,
       );
     } catch (e) {
       debugPrint('[MainAppController] Error syncing offline reminders: $e');
@@ -139,8 +151,8 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
     _saveCurrentPreferences();
   }
 
-  void toggleTheme() {
-    if (themeMode.value == ThemeMode.dark) {
+  void toggleTheme({required bool isCurrentlyDark}) {
+    if (isCurrentlyDark) {
       setThemeMode(ThemeMode.light);
     } else {
       setThemeMode(ThemeMode.dark);
@@ -169,7 +181,7 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
     if (themeMode.value == ThemeMode.dark) themeStr = 'dark';
     if (themeMode.value == ThemeMode.light) themeStr = 'light';
 
-    await _apiRepository.saveUserPreferences({
+    await _repository.saveUserPreferences({
       'currency': currency.value,
       'currencySymbol': currencySymbol.value,
       'themeMode': themeStr,
@@ -229,18 +241,15 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> addSubscription(SubscriptionModel sub) async {
-    await _apiRepository.createSubscription(sub);
+    await _repository.createSubscription(sub);
     subscriptions.add(sub);
     subscriptions.refresh();
 
-    // Targeted delta notification schedule
-    if (notificationsEnabled.value && sub.isActive && sub.reminderEnabled) {
-      await _notificationService.scheduleSubscriptionReminder(sub);
-    }
+    await _syncNotifications(changedId: sub.id);
   }
 
   Future<void> updateSubscription(SubscriptionModel sub) async {
-    await _apiRepository.updateSubscription(sub);
+    await _repository.updateSubscription(sub);
     final index = subscriptions.indexWhere((s) => s.id == sub.id);
     if (index != -1) {
       subscriptions[index] = sub;
@@ -250,49 +259,46 @@ class MainAppController extends GetxController with WidgetsBindingObserver {
       subscriptions.refresh();
     }
 
-    // Targeted delta notification reschedule
-    if (notificationsEnabled.value && sub.isActive && sub.reminderEnabled) {
-      await _notificationService.scheduleSubscriptionReminder(sub);
-    } else {
-      await _notificationService.cancelReminder(sub.id);
-    }
+    await _syncNotifications(changedId: sub.id);
   }
 
   Future<void> deleteSubscription(String id) async {
-    await _notificationService.cancelReminder(id);
-    await _apiRepository.deleteSubscription(id);
+    // Removed first: a swiped-away tile must leave the list before any await.
     subscriptions.removeWhere((s) => s.id == id);
-    subscriptions.refresh();
+    try {
+      await _repository.deleteSubscription(id);
+    } catch (_) {
+      await loadSubscriptions();
+      rethrow;
+    }
+    await _notificationService.cancelReminder(id);
+    await _syncNotifications();
   }
 
   Future<void> toggleSubscriptionActive(String id) async {
-    final updated = await _apiRepository.toggleSubscriptionStatus(id);
+    final updated = await _repository.toggleSubscriptionStatus(id);
     final index = subscriptions.indexWhere((s) => s.id == id);
     if (index != -1) {
       subscriptions[index] = updated;
       subscriptions.refresh();
     }
-    if (notificationsEnabled.value && updated.isActive && updated.reminderEnabled) {
-      await _notificationService.scheduleSubscriptionReminder(updated);
-    } else {
-      await _notificationService.cancelReminder(updated.id);
-    }
+    await _syncNotifications(changedId: id);
   }
 
   Future<void> loadSampleSubscriptions() async {
-    await _apiRepository.seedDemoSubscriptions();
+    await _repository.seedDemoSubscriptions();
     await loadSubscriptions();
   }
 
   Future<void> clearAllSubscriptions() async {
     await _notificationService.cancelAllReminders();
-    await _apiRepository.clearAllSubscriptions();
+    await _repository.clearAllSubscriptions();
     await loadSubscriptions();
   }
 
-  bool get hasSeenOnboarding => _apiRepository.getHasSeenOnboarding();
+  bool get hasSeenOnboarding => _repository.getHasSeenOnboarding();
 
   Future<void> setHasSeenOnboarding(bool seen) async {
-    await _apiRepository.setHasSeenOnboarding(seen);
+    await _repository.setHasSeenOnboarding(seen);
   }
 }

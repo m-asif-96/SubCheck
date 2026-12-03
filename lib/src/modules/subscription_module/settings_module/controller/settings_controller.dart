@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/common/widgets/custom_snack_bar.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/routes/app_pages.dart';
-import '../../../../core/services/backup/backup_service.dart';
-import '../../../../core/services/local_notification/local_notification_service.dart';
-import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
-import '../widgets/backup_restore_dialogs.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/services/backup/backup_service.dart';
+import 'package:sub_check/src/core/services/local_notification/local_notification_service.dart';
+import 'package:sub_check/src/core/utils/currency_converter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/widgets/backup_restore_dialogs.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/widgets/settings_dialogs.dart';
 
 class SettingsController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
@@ -18,18 +19,11 @@ class SettingsController extends GetxController {
   final isExporting = false.obs;
   final isImporting = false.obs;
 
-  final List<Map<String, String>> currencies = [
-    {'code': 'USD', 'symbol': '\$', 'name': 'US Dollar'},
-    {'code': 'EUR', 'symbol': '€', 'name': 'Euro'},
-    {'code': 'GBP', 'symbol': '£', 'name': 'British Pound'},
-    {'code': 'CAD', 'symbol': 'C\$', 'name': 'Canadian Dollar'},
-    {'code': 'AUD', 'symbol': 'A\$', 'name': 'Australian Dollar'},
-    {'code': 'JPY', 'symbol': '¥', 'name': 'Japanese Yen'},
-    {'code': 'INR', 'symbol': '₹', 'name': 'Indian Rupee'},
-    {'code': 'PKR', 'symbol': '₨', 'name': 'Pakistani Rupee'},
-  ];
+  final List<Map<String, String>> currencies = CurrencyConverter.supportedCurrencies;
 
-  bool get isDarkMode => mainApp.themeMode.value == ThemeMode.dark;
+  bool isDarkMode(bool systemIsDark) => mainApp.themeMode.value == ThemeMode.system
+      ? systemIsDark
+      : mainApp.themeMode.value == ThemeMode.dark;
 
   void toggleTheme(bool dark) {
     mainApp.setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
@@ -60,6 +54,32 @@ class SettingsController extends GetxController {
   void upgradeToPremium() {
     mainApp.setPremium(true);
     CustomSnackBar.showSuccess('Welcome to SubCheck Pro! All premium features unlocked.');
+  }
+
+  Future<void> confirmCancelPremium(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel SubCheck Pro?'),
+        content: const Text(
+          'Ads will return and Pro features will be locked. '
+          'Your saved subscriptions will not be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep Pro'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cancel Subscription'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    mainApp.setPremium(false);
+    CustomSnackBar.showSuccess('SubCheck Pro cancelled.');
   }
 
   // --- Backup & Restore Actions ---
@@ -192,30 +212,7 @@ class SettingsController extends GetxController {
   }
 
   Future<void> confirmClearAllData() async {
-    final result = await Get.dialog<bool>(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Clear All Subscriptions?', style: TextStyle(fontWeight: FontWeight.w700)),
-        content: const Text(
-          'This will remove all saved subscriptions from your encrypted device storage. This action cannot be undone.',
-          style: TextStyle(fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Get.back(result: true),
-            child: const Text('Clear All'),
-          ),
-        ],
-      ),
-    );
+    final result = await SettingsDialogs.confirmClearAll();
 
     if (result == true) {
       await mainApp.clearAllSubscriptions();
@@ -227,35 +224,5 @@ class SettingsController extends GetxController {
     Get.toNamed(AppRoutes.onboarding);
   }
 
-  void showAboutDialog(BuildContext context) {
-    Get.dialog(
-      AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('SubCheck', style: TextStyle(fontWeight: FontWeight.w700)),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Version 1.0.0 (Build 1)'),
-            SizedBox(height: 10),
-            Text(
-              'A minimal, elegant subscription tracker built with Flutter and GetX layered module architecture.',
-              style: TextStyle(height: 1.4),
-            ),
-            SizedBox(height: 14),
-            Text(
-              'Privacy First: Your subscription data is stored securely on your device. We do not sell or track your private financial records.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
+  void showAboutDialog() => SettingsDialogs.showAbout();
 }

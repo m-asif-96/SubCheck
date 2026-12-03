@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/custom_button.dart';
-import '../controller/add_edit_subscription_controller.dart';
-import '../widgets/billing_cycle_selector.dart';
-import '../widgets/category_selector_widget.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_button.dart';
+import 'package:sub_check/src/modules/subscription_module/add_edit_subscription_module/controller/add_edit_subscription_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/add_edit_subscription_module/widgets/billing_cycle_selector.dart';
+import 'package:sub_check/src/modules/subscription_module/add_edit_subscription_module/widgets/category_selector_widget.dart';
 
 class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
   const AddEditSubscriptionView({super.key});
@@ -278,8 +278,8 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                             final picked = await showDatePicker(
                               context: context,
                               initialDate: controller.nextPaymentDate.value,
-                              firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                              firstDate: controller.firstSelectableDate,
+                              lastDate: controller.lastSelectableDate,
                               builder: (context, child) {
                                 return Theme(
                                   data: Theme.of(context).copyWith(
@@ -331,9 +331,7 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                                   ),
                                   child: Text(
                                     CurrencyFormatter.formatRelativeDays(
-                                      controller.nextPaymentDate.value
-                                          .difference(DateTime.now())
-                                          .inDays,
+                                      controller.daysUntilSelectedDate,
                                     ),
                                     style: const TextStyle(
                                       fontSize: 12,
@@ -399,6 +397,19 @@ class AddEditSubscriptionView extends GetView<AddEditSubscriptionController> {
                     ),
 
                     const SizedBox(height: 18),
+
+                    // Active / paused status (existing subscriptions only)
+                    Obx(() {
+                      if (!controller.isEditing.value) return const SizedBox.shrink();
+                      return SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(AppConstants.fieldActive),
+                        subtitle: const Text(AppConstants.fieldActiveHint),
+                        value: controller.isActive.value,
+                        activeTrackColor: AppColors.accent,
+                        onChanged: controller.setActive,
+                      );
+                    }),
 
                     // 7. Offline Renewal Reminder Options
                     Container(

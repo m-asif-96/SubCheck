@@ -3,7 +3,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
-import '../../models/subscription_model.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+
+/// A reminder to be scheduled on the device.
+class PlannedReminder {
+  final int id;
+  final String subscriptionId;
+  final DateTime time;
+  final String body;
+
+  const PlannedReminder({
+    required this.id,
+    required this.subscriptionId,
+    required this.time,
+    required this.body,
+  });
+}
 
 /// Offline Local Notification Service for SubCheck.
 ///
@@ -13,6 +28,14 @@ import '../../models/subscription_model.dart';
 class LocalNotificationService {
   final FlutterLocalNotificationsPlugin _notificationsPlugin;
   bool _isInitialized = false;
+  Future<void> _pendingSync = Future.value();
+
+  /// Upcoming billing cycles scheduled ahead, so reminders continue while the
+  /// app stays closed.
+  static const int cyclesAhead = 3;
+
+  /// iOS keeps at most 64 pending notifications.
+  static const int maxPendingReminders = 60;
 
   static const String channelId = 'sub_check_reminders';
   static const String channelName = 'Subscription Renewal Reminders';
@@ -41,7 +64,6 @@ class LocalNotificationService {
     try {
       // 1. Initialize Timezone database
       tz_data.initializeTimeZones();
-      _configureLocalTimeZone();
 
       // If in mockless headless test environment, finish gracefully
       if (!isPlatformAvailable) {
@@ -137,27 +159,6 @@ class LocalNotificationService {
     return true;
   }
 
-  /// Configures local timezone with robust fallback for abbreviations / platform offsets
-  void _configureLocalTimeZone() {
-    try {
-      final timeZoneName = DateTime.now().timeZoneName;
-      tz.setLocalLocation(tz.getLocation(timeZoneName));
-    } catch (_) {
-      try {
-        final offset = DateTime.now().timeZoneOffset;
-        for (final loc in tz.timeZoneDatabase.locations.values) {
-          if (loc.currentTimeZone.offset == offset) {
-            tz.setLocalLocation(loc);
-            return;
-          }
-        }
-      } catch (_) {}
-      try {
-        tz.setLocalLocation(tz.getLocation('UTC'));
-      } catch (_) {}
-    }
-  }
-
   /// Generate deterministic positive 31-bit integer ID for notification from string ID
   int generateNotificationId(String subscriptionId) {
     var hash = 0;
@@ -188,10 +189,10 @@ class LocalNotificationService {
     var scheduled = DateTime(
       paymentDate.year,
       paymentDate.month,
-      paymentDate.day,
+      paymentDate.day - reminderDaysBefore,
       reminderHour,
       reminderMinute,
-    ).subtract(Duration(days: reminderDaysBefore));
+    );
 
     // If scheduled time has already passed:
     if (scheduled.isBefore(now)) {
@@ -212,7 +213,13 @@ class LocalNotificationService {
         if (todayAtReminderTime.isAfter(now)) {
           scheduled = todayAtReminderTime;
         } else {
-          final tomorrowMorning = todayAtReminderTime.add(const Duration(days: 1));
+          final tomorrowMorning = DateTime(
+            now.year,
+            now.month,
+            now.day + 1,
+            reminderHour,
+            reminderMinute,
+          );
           if (tomorrowMorning.isBefore(targetDate) ||
               DateTime(tomorrowMorning.year, tomorrowMorning.month, tomorrowMorning.day)
                   .isAtSameMomentAs(targetDate)) {
@@ -244,93 +251,72 @@ class LocalNotificationService {
     }
   }
 
-  /// Schedules local offline alarm reminder for a specific subscription
-  Future<void> scheduleSubscriptionReminder(SubscriptionModel subscription) async {
-    if (!subscription.isActive || !subscription.reminderEnabled) {
-      await cancelReminder(subscription.id);
-      return;
+  /// Reminders at their preferred time (9:00 AM, the chosen days before payment)
+  /// for the next [cyclesAhead] billing cycles. Times already passed are omitted,
+  /// so repeated syncs never re-send a reminder.
+  List<PlannedReminder> planReminders(SubscriptionModel subscription, {DateTime? now}) {
+    if (!subscription.isActive || !subscription.reminderEnabled) return [];
+
+    final current = now ?? DateTime.now();
+    final daysBefore = subscription.reminderDaysBefore ?? 2;
+    var paymentDate = subscription.calculateRolledOverDate(targetDate: current);
+    final planned = <PlannedReminder>[];
+
+    // One extra pass covers a current cycle whose reminder time has passed.
+    for (var i = 0; i <= cyclesAhead && planned.length < cyclesAhead; i++) {
+      final time = DateTime(paymentDate.year, paymentDate.month, paymentDate.day - daysBefore, 9);
+      if (time.isAfter(current)) {
+        planned.add(_reminder(
+          subscription,
+          key: planned.isEmpty ? subscription.id : '${subscription.id}#${planned.length}',
+          time: time,
+          paymentDate: paymentDate,
+        ));
+      }
+      paymentDate = subscription.billingCycle.advance(paymentDate, anchorDay: subscription.anchorDay);
     }
+    return planned;
+  }
 
-    // Automatically use rolled-over billing date if paymentDate is in the past
-    final effectivePaymentDate = subscription.needsRollover()
-        ? subscription.calculateRolledOverDate()
-        : subscription.nextPaymentDate;
+  /// Key of the one-off reminder used when the preferred time of the current
+  /// cycle had already passed at the moment the user saved the subscription.
+  String _catchUpKey(SubscriptionModel subscription, DateTime paymentDate) =>
+      '${subscription.id}#catchup#${paymentDate.year}-${paymentDate.month}-${paymentDate.day}';
 
-    final reminderDaysBefore = subscription.reminderDaysBefore ?? 2;
-    final scheduledDateTime = calculateReminderTime(
-      paymentDate: effectivePaymentDate,
-      reminderDaysBefore: reminderDaysBefore,
-    );
+  PlannedReminder? planCatchUp(SubscriptionModel subscription) {
+    if (!subscription.isActive || !subscription.reminderEnabled) return null;
 
-    if (scheduledDateTime == null) {
-      debugPrint('[LocalNotificationService] Skipped reminder: ${subscription.name}');
-      await cancelReminder(subscription.id);
-      return;
-    }
+    final paymentDate = subscription.calculateRolledOverDate();
+    final daysBefore = subscription.reminderDaysBefore ?? 2;
+    final preferred = DateTime(paymentDate.year, paymentDate.month, paymentDate.day - daysBefore, 9);
+    if (preferred.isAfter(DateTime.now())) return null;
 
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final paymentDay = DateTime(
-      effectivePaymentDate.year,
-      effectivePaymentDate.month,
-      effectivePaymentDate.day,
-    );
-    final daysRemaining = paymentDay.difference(today).inDays;
-
-    final title = 'Renewal Reminder';
-    final body = buildReminderBody(
-      name: subscription.name,
-      price: subscription.price,
-      currencySymbol: subscription.currencySymbol,
-      daysBeforePayment: daysRemaining,
-    );
-
-    await _scheduleNotificationAt(
-      id: generateNotificationId(subscription.id),
-      title: title,
-      body: body,
-      scheduledDateTime: scheduledDateTime,
-      payload: subscription.id,
+    final time = calculateReminderTime(paymentDate: paymentDate, reminderDaysBefore: daysBefore);
+    if (time == null) return null;
+    return _reminder(
+      subscription,
+      key: _catchUpKey(subscription, paymentDate),
+      time: time,
+      paymentDate: paymentDate,
     );
   }
 
-  /// Compatibility method matching previous PushNotificationService signature
-  Future<void> schedulePaymentReminder({
-    required String subscriptionId,
-    required String title,
+  PlannedReminder _reminder(
+    SubscriptionModel subscription, {
+    required String key,
+    required DateTime time,
     required DateTime paymentDate,
-    double? price,
-    String? currencySymbol,
-    int reminderDaysBefore = 2,
-  }) async {
-    final scheduledDateTime = calculateReminderTime(
-      paymentDate: paymentDate,
-      reminderDaysBefore: reminderDaysBefore,
-    );
-
-    if (scheduledDateTime == null) {
-      await cancelReminder(subscriptionId);
-      return;
-    }
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final paymentDay = DateTime(paymentDate.year, paymentDate.month, paymentDate.day);
-    final daysRemaining = paymentDay.difference(today).inDays;
-
-    final body = buildReminderBody(
-      name: title,
-      price: price ?? 0.0,
-      currencySymbol: currencySymbol ?? '\$',
-      daysBeforePayment: daysRemaining,
-    );
-
-    await _scheduleNotificationAt(
-      id: generateNotificationId(subscriptionId),
-      title: 'Renewal Reminder',
-      body: body,
-      scheduledDateTime: scheduledDateTime,
-      payload: subscriptionId,
+  }) {
+    return PlannedReminder(
+      id: generateNotificationId(key),
+      subscriptionId: subscription.id,
+      time: time,
+      body: buildReminderBody(
+        name: subscription.name,
+        price: subscription.price,
+        currencySymbol: subscription.currencySymbol,
+        daysBeforePayment: SubscriptionModel.calendarDaysBetween(time, paymentDate),
+      ),
     );
   }
 
@@ -370,16 +356,9 @@ class LocalNotificationService {
         macOS: darwinDetails,
       );
 
-      tz.Location location;
-      try {
-        location = tz.local;
-      } catch (_) {
-        tz_data.initializeTimeZones();
-        _configureLocalTimeZone();
-        location = tz.local;
-      }
-
-      final tzDateTime = tz.TZDateTime.from(scheduledDateTime, location);
+      // [scheduledDateTime] is device-local, so it already identifies the exact
+      // instant (DST included). Passing it as UTC avoids guessing a zone name.
+      final tzDateTime = tz.TZDateTime.from(scheduledDateTime, tz.UTC);
 
       // Determine AndroidScheduleMode based on exact alarm permission
       var scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
@@ -435,16 +414,19 @@ class LocalNotificationService {
     }
   }
 
-  /// Cancel scheduled reminder for a specific subscription ID
+  /// Cancel all reminders for a specific subscription ID
   Future<void> cancelReminder(String subscriptionId) async {
     try {
       if (!_isInitialized) {
         await initialize();
       }
       if (!isPlatformAvailable) return;
-      final id = generateNotificationId(subscriptionId);
-      await _notificationsPlugin.cancel(id: id);
-      debugPrint('[LocalNotificationService] Cancelled notification id $id for sub: $subscriptionId');
+      await _notificationsPlugin.cancel(id: generateNotificationId(subscriptionId));
+      for (final request in await getPendingReminders()) {
+        if (request.payload == subscriptionId) {
+          await _notificationsPlugin.cancel(id: request.id);
+        }
+      }
     } catch (e) {
       debugPrint('[LocalNotificationService] Error cancelling reminder: $e');
     }
@@ -466,22 +448,58 @@ class LocalNotificationService {
 
   /// Synchronize all subscriptions with local notification engine.
   /// If notifications are disabled globally, cancels all.
-  /// Otherwise, schedules active subscriptions having reminderEnabled.
+  /// [changedSubscriptionId] names a subscription the user just saved, which may
+  /// get a catch-up reminder if its preferred time has already passed.
+  /// Calls run one after another so overlapping syncs cannot interleave.
   Future<void> syncAllReminders(
     List<SubscriptionModel> subscriptions, {
     bool notificationsEnabled = true,
-  }) async {
+    String? changedSubscriptionId,
+  }) {
+    final snapshot = List<SubscriptionModel>.of(subscriptions);
+    return _pendingSync = _pendingSync
+        .catchError((_) {})
+        .then((_) => _sync(snapshot, notificationsEnabled, changedSubscriptionId));
+  }
+
+  Future<void> _sync(
+    List<SubscriptionModel> subscriptions,
+    bool notificationsEnabled,
+    String? changedId,
+  ) async {
     if (!notificationsEnabled) {
       await cancelAllReminders();
       return;
     }
 
-    // Cancel all first and reschedule to prevent orphan notifications
-    await cancelAllReminders();
-    for (final sub in subscriptions) {
-      if (sub.isActive && sub.reminderEnabled) {
-        await scheduleSubscriptionReminder(sub);
+    if (changedId != null) await cancelReminder(changedId);
+
+    // Pending catch-up reminders of unchanged cycles survive the resync
+    final catchUpIds = {
+      for (final sub in subscriptions)
+        if (sub.isActive && sub.reminderEnabled)
+          generateNotificationId(_catchUpKey(sub, sub.calculateRolledOverDate())),
+    };
+    for (final request in await getPendingReminders()) {
+      if (!catchUpIds.contains(request.id)) {
+        await _notificationsPlugin.cancel(id: request.id);
       }
+    }
+
+    final planned = <PlannedReminder>[
+      for (final sub in subscriptions) ...planReminders(sub),
+      for (final sub in subscriptions)
+        if (sub.id == changedId) ?planCatchUp(sub),
+    ]..sort((a, b) => a.time.compareTo(b.time));
+
+    for (final reminder in planned.take(maxPendingReminders)) {
+      await _scheduleNotificationAt(
+        id: reminder.id,
+        title: 'Renewal Reminder',
+        body: reminder.body,
+        scheduledDateTime: reminder.time,
+        payload: reminder.subscriptionId,
+      );
     }
     debugPrint(
       '[LocalNotificationService] Synced reminders for ${subscriptions.length} subscriptions (global: enabled)',

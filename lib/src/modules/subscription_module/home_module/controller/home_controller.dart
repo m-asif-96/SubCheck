@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/common/widgets/custom_snack_bar.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/routes/app_pages.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
-import '../../dashboard_module/controller/dashboard_controller.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
+import 'package:sub_check/src/modules/subscription_module/dashboard_module/controller/dashboard_controller.dart';
 
 class HomeController extends GetxController {
   final MainAppController mainApp = Get.find<MainAppController>();
@@ -42,12 +42,7 @@ class HomeController extends GetxController {
   void openAddSubscription([BuildContext? context]) {
     if (!mainApp.canAddSubscription) {
       if (context != null) {
-        PremiumUpgradeDialog.show(
-          context: context,
-          title: 'Subscription Limit Reached',
-          message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
-          featureHighlight: 'subscriptions',
-        );
+        PremiumUpgradeDialog.showLimitReached(context);
         return;
       }
     }

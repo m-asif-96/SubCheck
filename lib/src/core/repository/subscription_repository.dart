@@ -1,13 +1,12 @@
 import 'package:get/get.dart';
-import '../../../models/subscription_model.dart';
-import '../../hive_storage/hive_storage_service.dart';
-import 'base_api_repository.dart';
-import 'i_api_repository.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/services/hive_storage/hive_storage_service.dart';
+import 'package:sub_check/src/core/repository/i_subscription_repository.dart';
 
-class ApiRepository extends BaseApiRepository implements IApiRepository {
+class SubscriptionRepository implements ISubscriptionRepository {
   final HiveStorageService _hiveStorage;
 
-  ApiRepository(super.apiClient, [HiveStorageService? hiveStorage])
+  SubscriptionRepository([HiveStorageService? hiveStorage])
       : _hiveStorage = hiveStorage ?? Get.find<HiveStorageService>();
 
   @override

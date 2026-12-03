@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../controller/dashboard_controller.dart';
-import '../../home_module/views/home_view.dart';
-import '../../subscription_list_module/views/subscription_list_view.dart';
-import '../../insights_module/views/insights_view.dart';
-import '../../settings_module/views/settings_view.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/modules/subscription_module/dashboard_module/controller/dashboard_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/home_module/views/home_view.dart';
+import 'package:sub_check/src/modules/subscription_module/subscription_list_module/views/subscription_list_view.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/views/insights_view.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/views/settings_view.dart';
 
 class DashboardView extends GetView<DashboardController> {
   const DashboardView({super.key});

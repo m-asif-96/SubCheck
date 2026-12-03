@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/services/backup/backup_service.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/services/backup/backup_service.dart';
 
 class BackupRestoreDialogs {
   /// Bottom sheet to configure and initiate backup export

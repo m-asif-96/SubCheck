@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
-import 'custom_button.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_button.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;

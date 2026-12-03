@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/common/widgets/custom_snack_bar.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/services/admob/admob_service.dart';
+import 'package:sub_check/src/core/utils/currency_converter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
 
 class ServicePreset {
   final String name;
@@ -42,21 +46,25 @@ class AddEditSubscriptionController extends GetxController {
   final editingId = RxnString();
   final isLoading = false.obs;
 
+  final isActive = true.obs;
+  SubscriptionModel? _original;
+
+  /// Keeps the billing day anchor unless the user picked another date.
+  int? get _billingDay {
+    final original = _original;
+    if (original == null ||
+        !DateUtils.isSameDay(original.nextPaymentDate, nextPaymentDate.value)) {
+      return null;
+    }
+    return original.billingDay;
+  }
+
   bool get isPro => _mainApp.isPremium.value;
 
   final formKey = GlobalKey<FormState>();
 
   // Currencies available
-  final List<Map<String, String>> currencyOptions = [
-    {'code': 'USD', 'symbol': '\$', 'name': 'US Dollar'},
-    {'code': 'EUR', 'symbol': '€', 'name': 'Euro'},
-    {'code': 'GBP', 'symbol': '£', 'name': 'British Pound'},
-    {'code': 'CAD', 'symbol': 'C\$', 'name': 'Canadian Dollar'},
-    {'code': 'AUD', 'symbol': 'A\$', 'name': 'Australian Dollar'},
-    {'code': 'JPY', 'symbol': '¥', 'name': 'Japanese Yen'},
-    {'code': 'INR', 'symbol': '₹', 'name': 'Indian Rupee'},
-    {'code': 'PKR', 'symbol': '₨', 'name': 'Pakistani Rupee'},
-  ];
+  final List<Map<String, String>> currencyOptions = CurrencyConverter.supportedCurrencies;
 
   // Presets for quick selection
   static const List<ServicePreset> popularPresets = [
@@ -82,6 +90,8 @@ class AddEditSubscriptionController extends GetxController {
     if (args is SubscriptionModel) {
       isEditing.value = true;
       editingId.value = args.id;
+      isActive.value = args.isActive;
+      _original = args;
       nameController.text = args.name;
       priceController.text = args.price.toStringAsFixed(2);
       notesController.text = args.notes ?? '';
@@ -102,11 +112,32 @@ class AddEditSubscriptionController extends GetxController {
 
   void selectPreset(ServicePreset preset) {
     nameController.text = preset.name;
-    priceController.text = preset.defaultPrice.toStringAsFixed(2);
+    priceController.text = CurrencyConverter.convert(
+      amount: preset.defaultPrice,
+      from: 'USD',
+      to: selectedCurrency.value,
+    ).toStringAsFixed(2);
     selectedCategory.value = preset.category;
     selectedCycle.value = preset.cycle;
     brandColorHex.value = preset.colorHex;
   }
+
+  /// The picker requires its range to contain the selected date, which may be
+  /// far in the past (paused subscription) or future (restored backup).
+  DateTime get firstSelectableDate {
+    final yearAgo = DateTime.now().subtract(const Duration(days: 365));
+    return nextPaymentDate.value.isBefore(yearAgo) ? nextPaymentDate.value : yearAgo;
+  }
+
+  DateTime get lastSelectableDate {
+    final ahead = DateTime.now().add(const Duration(days: 365 * 5));
+    return nextPaymentDate.value.isAfter(ahead) ? nextPaymentDate.value : ahead;
+  }
+
+  int get daysUntilSelectedDate =>
+      SubscriptionModel.calendarDaysBetween(DateTime.now(), nextPaymentDate.value);
+
+  void setActive(bool value) => isActive.value = value;
 
   void setCategory(SubscriptionCategory cat) {
     selectedCategory.value = cat;
@@ -150,12 +181,7 @@ class AddEditSubscriptionController extends GetxController {
   Future<void> saveSubscription(BuildContext context) async {
     // Check free subscription limit for new subscriptions
     if (!isEditing.value && !_mainApp.canAddSubscription) {
-      PremiumUpgradeDialog.show(
-        context: context,
-        title: 'Subscription Limit Reached',
-        message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
-        featureHighlight: 'subscriptions',
-      );
+      PremiumUpgradeDialog.showLimitReached(context);
       return;
     }
 
@@ -168,7 +194,7 @@ class AddEditSubscriptionController extends GetxController {
     }
 
     final price = double.tryParse(priceStr);
-    if (price == null || price <= 0) {
+    if (price == null || !price.isFinite || price <= 0) {
       CustomSnackBar.showError('Please enter a valid price greater than 0');
       return;
     }
@@ -186,7 +212,8 @@ class AddEditSubscriptionController extends GetxController {
           nextPaymentDate: nextPaymentDate.value,
           category: selectedCategory.value,
           notes: notesController.text.trim().isEmpty ? null : notesController.text.trim(),
-          isActive: true,
+          billingDay: _billingDay,
+          isActive: isActive.value,
           reminderEnabled: reminderEnabled.value,
           reminderDaysBefore: reminderEnabled.value ? reminderDaysBefore.value : null,
           brandColorHex: brandColorHex.value,
@@ -213,6 +240,8 @@ class AddEditSubscriptionController extends GetxController {
         CustomSnackBar.showSuccess('Subscription added successfully');
       }
       Get.back();
+      // Only new entries count toward an interstitial, never edits.
+      if (!isEditing.value) unawaited(AdMobService.recordInterstitialAction());
     } catch (e) {
       CustomSnackBar.showError('Failed to save subscription: $e');
     } finally {

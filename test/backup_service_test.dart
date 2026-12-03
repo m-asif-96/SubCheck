@@ -101,10 +101,9 @@ void main() {
       final envelope = jsonDecode(encryptedJson) as Map<String, dynamic>;
 
       expect(envelope['encrypted'], isTrue);
-      expect(envelope['cipher'], 'AES-256-CBC');
+      expect(envelope['cipher'], 'AES-256-GCM');
       expect(envelope['salt'], isNotNull);
       expect(envelope['iv'], isNotNull);
-      expect(envelope['checksum'], isNotNull);
       expect(envelope['payload'], isNotNull);
       // Raw subscription names should NOT be visible in plaintext anywhere in the string
       expect(encryptedJson.contains('ChatGPT Plus'), isFalse);

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
-import '../../../core/utils/custom_widgets/custom_button.dart';
-import '../controller/onboarding_controller.dart';
-import '../widgets/onboarding_dots_indicator.dart';
-import '../widgets/onboarding_page_item.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_button.dart';
+import 'package:sub_check/src/modules/onboarding_module/controller/onboarding_controller.dart';
+import 'package:sub_check/src/modules/onboarding_module/widgets/onboarding_dots_indicator.dart';
+import 'package:sub_check/src/modules/onboarding_module/widgets/onboarding_page_item.dart';
 
 class OnboardingView extends GetView<OnboardingController> {
   const OnboardingView({super.key});

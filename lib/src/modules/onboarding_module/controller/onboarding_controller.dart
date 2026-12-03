@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../core/routes/app_pages.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
 
 class OnboardingController extends GetxController {
   final MainAppController _mainApp = Get.find<MainAppController>();

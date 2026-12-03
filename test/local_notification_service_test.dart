@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:sub_check/src/core/models/subscription_model.dart';
 import 'package:sub_check/src/core/services/local_notification/local_notification_service.dart';
-import 'package:sub_check/src/core/services/push_notification/push_notification_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -10,7 +8,6 @@ void main() {
   late LocalNotificationService notificationService;
 
   setUp(() {
-    Get.reset();
     notificationService = LocalNotificationService();
   });
 
@@ -122,19 +119,6 @@ void main() {
 
       expect(scheduled, isNotNull);
       expect(scheduled!.isAfter(now.subtract(const Duration(seconds: 1))), isTrue);
-    });
-  });
-
-  group('PushNotificationService Facade Compatibility', () {
-    test('PushNotificationService is a LocalNotificationService instance', () {
-      final pushService = PushNotificationService();
-      expect(pushService, isA<LocalNotificationService>());
-
-      Get.put<LocalNotificationService>(pushService);
-      expect(Get.find<LocalNotificationService>(), isNotNull);
-
-      final id = pushService.generateNotificationId('sub_test');
-      expect(id, isNonNegative);
     });
   });
 

@@ -1,11 +1,13 @@
+import 'package:sub_check/src/core/services/admob/ad_consent.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
-import '../controller/settings_controller.dart';
-import '../widgets/premium_banner_card.dart';
-import '../widgets/settings_tile.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/controller/settings_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/widgets/premium_banner_card.dart';
+import 'package:sub_check/src/modules/subscription_module/settings_module/widgets/settings_tile.dart';
 
 class SettingsView extends GetView<SettingsController> {
   const SettingsView({super.key});
@@ -40,6 +42,7 @@ class SettingsView extends GetView<SettingsController> {
             Obx(() => PremiumBannerCard(
                   isPremium: controller.mainApp.isPremium.value,
                   onUpgrade: controller.upgradeToPremium,
+                  onCancel: () => controller.confirmCancelPremium(context),
                 )),
 
             const SizedBox(height: 24),
@@ -80,9 +83,9 @@ class SettingsView extends GetView<SettingsController> {
                         icon: Icons.dark_mode_rounded,
                         iconColor: AppColors.purple,
                         title: 'Dark Mode',
-                        subtitle: controller.isDarkMode ? 'Dark theme enabled' : 'Light theme enabled',
+                        subtitle: controller.isDarkMode(isDark) ? 'Dark theme enabled' : 'Light theme enabled',
                         trailing: Switch.adaptive(
-                          value: controller.isDarkMode,
+                          value: controller.isDarkMode(isDark),
                           activeTrackColor: AppColors.primary,
                           onChanged: controller.toggleTheme,
                         ),
@@ -100,7 +103,7 @@ class SettingsView extends GetView<SettingsController> {
                             icon: Icons.notifications_active_rounded,
                             iconColor: AppColors.accent,
                             title: 'Renewal Alerts',
-                            subtitle: 'Offline device alarm 2 days before due date',
+                            subtitle: 'Offline reminders before each renewal',
                             trailing: Switch.adaptive(
                               value: controller.mainApp.notificationsEnabled.value,
                               activeTrackColor: AppColors.accent,
@@ -171,7 +174,7 @@ class SettingsView extends GetView<SettingsController> {
 
             // 4. Data & Onboarding
             Text(
-              'DATA & DEMO',
+              'DATA',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -193,17 +196,33 @@ class SettingsView extends GetView<SettingsController> {
                     subtitle: 'Replay feature walkthrough',
                     onTap: controller.replayOnboarding,
                   ),
-                  Divider(
-                    height: 1,
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  ),
-                  SettingsTile(
-                    icon: Icons.science_outlined,
-                    iconColor: AppColors.purple,
-                    title: 'Load Sample Data',
-                    subtitle: 'Populate 8 subscriptions for testing',
-                    onTap: controller.loadSampleData,
-                  ),
+                  if (kDebugMode) ...[
+                    Divider(
+                      height: 1,
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    ),
+                    SettingsTile(
+                      icon: Icons.science_outlined,
+                      iconColor: AppColors.purple,
+                      title: 'Load Sample Data',
+                      subtitle: 'Populate 8 subscriptions for testing',
+                      onTap: controller.loadSampleData,
+                    ),
+                    Divider(
+                      height: 1,
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    ),
+                    Obx(() => SettingsTile(
+                          icon: Icons.workspace_premium_outlined,
+                          iconColor: AppColors.warning,
+                          title: 'Pro Mode (debug only)',
+                          subtitle: 'Switch off to test ads',
+                          trailing: Switch.adaptive(
+                            value: controller.mainApp.isPremium.value,
+                            onChanged: controller.mainApp.setPremium,
+                          ),
+                        )),
+                  ],
                   Divider(
                     height: 1,
                     color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
@@ -243,7 +262,7 @@ class SettingsView extends GetView<SettingsController> {
                     iconColor: AppColors.cyan,
                     title: 'About SubCheck',
                     subtitle: 'Version ${AppConstants.appVersion}',
-                    onTap: () => controller.showAboutDialog(context),
+                    onTap: () => controller.showAboutDialog(),
                   ),
                   Divider(
                     height: 1,
@@ -254,8 +273,30 @@ class SettingsView extends GetView<SettingsController> {
                     iconColor: AppColors.accent,
                     title: 'Privacy Policy',
                     subtitle: 'Your data stays on your device',
-                    onTap: () => controller.showAboutDialog(context),
+                    onTap: () => controller.showAboutDialog(),
                   ),
+                  // Shown only where users must be able to change consent.
+                  Obx(() {
+                    if (controller.mainApp.isPremium.value ||
+                        !AdConsent.isPrivacyOptionsRequired.value) {
+                      return const SizedBox.shrink();
+                    }
+                    return Column(
+                      children: [
+                        Divider(
+                          height: 1,
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        ),
+                        const SettingsTile(
+                          icon: Icons.tune_rounded,
+                          iconColor: AppColors.primary,
+                          title: 'Ad Privacy Choices',
+                          subtitle: 'Review or change your ad consent',
+                          onTap: AdConsent.showPrivacyOptions,
+                        ),
+                      ],
+                    );
+                  }),
                 ],
               ),
             ),

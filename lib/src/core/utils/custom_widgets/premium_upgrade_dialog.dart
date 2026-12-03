@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../constants/app_colors.dart';
-import '../../routes/app_pages.dart';
-import '../custom_widgets/custom_button.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_button.dart';
 
 class PremiumUpgradeDialog {
-  static const int freeSubscriptionLimit = 5;
+  static void showLimitReached(BuildContext context) {
+    show(
+      context: context,
+      title: 'Subscription Limit Reached',
+      message: 'Free tier allows tracking up to ${MainAppController.freeSubscriptionLimit} subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
+      featureHighlight: 'subscriptions',
+    );
+  }
 
   /// Shows an attractive upgrade dialog when a free user hits a paywall or premium feature.
   static void show({
@@ -100,7 +108,7 @@ class PremiumUpgradeDialog {
                       _buildFeatureRow(
                         isDark: isDark,
                         feature: 'Subscriptions',
-                        freeValue: 'Max 5',
+                        freeValue: 'Max ${MainAppController.freeSubscriptionLimit}',
                         proValue: 'Unlimited',
                         highlight: featureHighlight == 'subscriptions',
                       ),
@@ -132,7 +140,7 @@ class PremiumUpgradeDialog {
                       _buildFeatureRow(
                         isDark: isDark,
                         feature: 'Ad-Free Experience',
-                        freeValue: 'Banner Ads',
+                        freeValue: 'Includes Ads',
                         proValue: 'Zero Ads (100% Clean)',
                         highlight: featureHighlight == 'ads',
                       ),

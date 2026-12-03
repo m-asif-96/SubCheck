@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/subscription_model.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
 
 class BrandAvatar extends StatelessWidget {
   final String name;

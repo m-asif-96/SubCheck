@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
 
 class CustomCard extends StatelessWidget {
   final Widget child;

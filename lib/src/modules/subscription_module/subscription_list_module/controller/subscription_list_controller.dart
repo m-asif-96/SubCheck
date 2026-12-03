@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/common/widgets/custom_snack_bar.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/routes/app_pages.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/premium_upgrade_dialog.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/common/widgets/custom_snack_bar.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/premium_upgrade_dialog.dart';
 
 class SubscriptionListController extends GetxController {
   final MainAppController _mainApp = Get.find<MainAppController>();
@@ -33,6 +33,8 @@ class SubscriptionListController extends GetxController {
     selectedSort.value = sort;
   }
 
+  String get currency => _mainApp.currency.value;
+
   List<SubscriptionModel> get filteredSubscriptions {
     final query = searchQuery.value;
     final filter = selectedFilter.value;
@@ -55,10 +57,10 @@ class SubscriptionListController extends GetxController {
     // Sorting
     switch (selectedSort.value) {
       case 'price_desc':
-        list.sort((a, b) => b.monthlyEquivalent.compareTo(a.monthlyEquivalent));
+        list.sort((a, b) => b.monthlyEquivalentIn(currency).compareTo(a.monthlyEquivalentIn(currency)));
         break;
       case 'price_asc':
-        list.sort((a, b) => a.monthlyEquivalent.compareTo(b.monthlyEquivalent));
+        list.sort((a, b) => a.monthlyEquivalentIn(currency).compareTo(b.monthlyEquivalentIn(currency)));
         break;
       case 'name':
         list.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -79,12 +81,7 @@ class SubscriptionListController extends GetxController {
   void openAddSubscription([BuildContext? context]) {
     if (!_mainApp.canAddSubscription) {
       if (context != null) {
-        PremiumUpgradeDialog.show(
-          context: context,
-          title: 'Subscription Limit Reached',
-          message: 'Free tier allows tracking up to 5 subscriptions. Upgrade to SubCheck Pro to track unlimited subscriptions and unlock premium analytics.',
-          featureHighlight: 'subscriptions',
-        );
+        PremiumUpgradeDialog.showLimitReached(context);
         return;
       }
     }

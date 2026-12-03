@@ -9,8 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../models/subscription_model.dart';
-import '../hive_storage/hive_storage_service.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/services/hive_storage/hive_storage_service.dart';
 
 /// Metadata inspection result for a backup file
 class BackupFileInfo {
@@ -85,7 +85,24 @@ class BackupService {
 
   // --- Key Derivation & Crypto Helpers ---
 
-  /// Derives a 256-bit AES key using HMAC-SHA256 key stretching
+  static const int pbkdf2Iterations = 100000;
+  static const int _maxIterations = 1000000;
+
+  /// PBKDF2-HMAC-SHA256 producing one 32-byte block (a 256-bit key).
+  Uint8List _pbkdf2(String password, List<int> salt, int iterations) {
+    final hmac = crypto.Hmac(crypto.sha256, utf8.encode(password));
+    var block = hmac.convert([...salt, 0, 0, 0, 1]).bytes;
+    final key = Uint8List.fromList(block);
+    for (var i = 1; i < iterations; i++) {
+      block = hmac.convert(block).bytes;
+      for (var j = 0; j < key.length; j++) {
+        key[j] ^= block[j];
+      }
+    }
+    return key;
+  }
+
+  /// Key derivation of version 1 backups, kept so they can still be restored
   Uint8List _deriveAes256Key(String password, List<int> salt, {int iterations = 1000}) {
     final passwordBytes = utf8.encode(password);
     var key = crypto.Hmac(crypto.sha256, passwordBytes).convert(salt).bytes;
@@ -110,7 +127,9 @@ class BackupService {
   /// Generates the raw unencrypted backup Map containing all subscriptions and preferences
   Map<String, dynamic> generateRawBackupPayload() {
     final subs = _hiveStorage.getAllSubscriptions();
-    final prefs = _hiveStorage.getAllPreferences();
+    final prefs = HiveStorageService.transferablePreferences(
+      _hiveStorage.getAllPreferences(),
+    );
 
     return {
       'app': 'SubCheck',
@@ -123,7 +142,7 @@ class BackupService {
   }
 
   /// Exports subscriptions and preferences to JSON (encrypted or plaintext)
-  /// If [password] is provided, data is encrypted with AES-256-CBC.
+  /// If [password] is provided, data is encrypted with AES-256-GCM.
   String exportBackupJson({String? password}) {
     final rawPayload = generateRawBackupPayload();
     final plainJsonString = jsonEncode(rawPayload);
@@ -131,28 +150,25 @@ class BackupService {
     if (password != null && password.trim().isNotEmpty) {
       // 1. Generate salt and IV
       final salt = _generateRandomBytes(16);
-      final ivBytes = _generateRandomBytes(16);
+      final ivBytes = _generateRandomBytes(12);
       final iv = enc.IV(ivBytes);
 
       // 2. Derive 256-bit AES key
-      final keyBytes = _deriveAes256Key(password.trim(), salt);
-      final encKey = enc.Key(keyBytes);
+      final keyBytes = _pbkdf2(password.trim(), salt, pbkdf2Iterations);
 
-      // 3. Encrypt payload
-      final encrypter = enc.Encrypter(enc.AES(encKey, mode: enc.AESMode.cbc));
+      // 3. Encrypt payload (GCM also authenticates it)
+      final encrypter = enc.Encrypter(enc.AES(enc.Key(keyBytes), mode: enc.AESMode.gcm));
       final encrypted = encrypter.encrypt(plainJsonString, iv: iv);
-
-      // 4. Calculate SHA-256 checksum of original plain text for password integrity validation
-      final checksum = crypto.sha256.convert(utf8.encode(plainJsonString)).toString();
 
       final encryptedEnvelope = {
         'subcheck_backup': true,
-        'version': 1,
+        'version': 2,
         'encrypted': true,
-        'cipher': 'AES-256-CBC',
+        'cipher': 'AES-256-GCM',
+        'kdf': 'PBKDF2-HMAC-SHA256',
+        'iterations': pbkdf2Iterations,
         'salt': base64UrlEncode(salt),
         'iv': base64UrlEncode(ivBytes),
-        'checksum': checksum,
         'payload': encrypted.base64,
         'exportedAt': rawPayload['exportedAt'],
         'subscriptionsCount': rawPayload['subscriptionsCount'],
@@ -257,10 +273,18 @@ class BackupService {
       final ivBytes = base64Url.decode(ivStr);
       final iv = enc.IV(ivBytes);
 
-      final keyBytes = _deriveAes256Key(password.trim(), salt);
-      final encKey = enc.Key(keyBytes);
+      final isVersion1 = (decoded['version'] as int? ?? 1) < 2;
+      final iterations = decoded['iterations'] as int? ?? pbkdf2Iterations;
+      if (!isVersion1 && (iterations < 1 || iterations > _maxIterations)) {
+        throw InvalidBackupFormatException('Backup file has invalid encryption settings.');
+      }
+      final keyBytes = isVersion1
+          ? _deriveAes256Key(password.trim(), salt)
+          : _pbkdf2(password.trim(), salt, iterations);
 
-      final encrypter = enc.Encrypter(enc.AES(encKey, mode: enc.AESMode.cbc));
+      final encrypter = enc.Encrypter(
+        enc.AES(enc.Key(keyBytes), mode: isVersion1 ? enc.AESMode.cbc : enc.AESMode.gcm),
+      );
       final decryptedPlain = encrypter.decrypt64(payloadCipherBase64, iv: iv);
 
       // Verify SHA-256 checksum to guarantee password was correct
@@ -352,7 +376,9 @@ class BackupService {
       // Restore preferences if present
       if (data.containsKey('preferences') && data['preferences'] is Map) {
         final prefsMap = Map<String, dynamic>.from(data['preferences'] as Map);
-        await _hiveStorage.saveAllPreferences(prefsMap);
+        await _hiveStorage.saveAllPreferences(
+          HiveStorageService.transferablePreferences(prefsMap),
+        );
       }
 
       return BackupRestoreResult(

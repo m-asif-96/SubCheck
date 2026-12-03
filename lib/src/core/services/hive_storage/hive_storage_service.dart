@@ -4,9 +4,52 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../models/subscription_model.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+
+/// Thrown when the encryption key for the on-device data cannot be obtained.
+class StorageKeyUnavailableException implements Exception {
+  final String message;
+  StorageKeyUnavailableException(this.message);
+  @override
+  String toString() => message;
+}
 
 class HiveStorageService {
+  /// Preferences that are tied to this install and never travel in a backup.
+  static const Set<String> _deviceOnlyPreferences = {'isPremium'};
+
+  static Map<String, dynamic> transferablePreferences(Map<String, dynamic> prefs) {
+    return Map<String, dynamic>.from(prefs)
+      ..removeWhere((key, _) => _deviceOnlyPreferences.contains(key));
+  }
+
+  /// Returns the stored encryption key, creating one only when there is no
+  /// existing data. Opening existing boxes with any other key risks Hive's
+  /// crash recovery discarding them, so every other case throws.
+  @visibleForTesting
+  static Future<List<int>> resolveEncryptionKey({
+    required Future<String?> Function() readKey,
+    required Future<void> Function(String value) writeKey,
+    required Future<bool> Function() hasExistingData,
+  }) async {
+    try {
+      final storedKey = await readKey();
+      if (storedKey != null && storedKey.isNotEmpty) {
+        return base64Url.decode(storedKey);
+      }
+      if (await hasExistingData()) {
+        throw StorageKeyUnavailableException('Encryption key is missing for existing data.');
+      }
+      final newKey = Hive.generateSecureKey();
+      await writeKey(base64UrlEncode(newKey));
+      return newKey;
+    } on StorageKeyUnavailableException {
+      rethrow;
+    } catch (e) {
+      throw StorageKeyUnavailableException('Secure storage is unavailable: $e');
+    }
+  }
+
   static const String _encryptionKeyName = 'subcheck_hive_aes256_key_v1';
   static const String _subscriptionsBoxName = 'subcheck_subscriptions_encrypted_v1';
   static const String _preferencesBoxName = 'subcheck_preferences_encrypted_v1';
@@ -33,24 +76,19 @@ class HiveStorageService {
       // 1. Initialize Hive for Flutter
       await Hive.initFlutter();
 
-      // 2. Retrieve or generate AES-256 32-byte encryption key
-      const secureStorage = FlutterSecureStorage();
+      // 2. Retrieve or generate AES-256 32-byte encryption key.
+      // resetOnError is off so a read error never erases the stored key.
+      const secureStorage = FlutterSecureStorage(
+        aOptions: AndroidOptions(resetOnError: false),
+      );
 
-      try {
-        final storedKey = await secureStorage.read(key: _encryptionKeyName);
-        if (storedKey != null && storedKey.isNotEmpty) {
-          encryptionKey = base64Url.decode(storedKey);
-        } else {
-          encryptionKey = Hive.generateSecureKey();
-          await secureStorage.write(
-            key: _encryptionKeyName,
-            value: base64UrlEncode(encryptionKey),
-          );
-        }
-      } catch (e) {
-        debugPrint('Warning: Secure storage fallback triggered for Hive encryption key: $e');
-        encryptionKey = Hive.generateSecureKey();
-      }
+      encryptionKey = await resolveEncryptionKey(
+        readKey: () => secureStorage.read(key: _encryptionKeyName),
+        writeKey: (value) => secureStorage.write(key: _encryptionKeyName, value: value),
+        hasExistingData: () async =>
+            await Hive.boxExists(_subscriptionsBoxName) ||
+            await Hive.boxExists(_preferencesBoxName),
+      );
     }
 
     final cipher = HiveAesCipher(encryptionKey);
@@ -232,7 +270,7 @@ class HiveStorageService {
 
   String exportBackupJson() {
     final subs = getAllSubscriptions().map((s) => s.toJson()).toList();
-    final prefs = getAllPreferences();
+    final prefs = transferablePreferences(getAllPreferences());
     final backup = {
       'version': 1,
       'exportedAt': DateTime.now().toIso8601String(),
@@ -262,7 +300,7 @@ class HiveStorageService {
       }
       if (data.containsKey('preferences')) {
         final Map<String, dynamic> prefsMap = Map<String, dynamic>.from(data['preferences']);
-        await _preferencesBox!.putAll(prefsMap);
+        await _preferencesBox!.putAll(transferablePreferences(prefsMap));
       }
       return true;
     } catch (e) {

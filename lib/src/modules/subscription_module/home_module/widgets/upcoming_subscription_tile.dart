@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/common/main_app_controller/main_app_controller.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/models/subscription_model.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/brand_avatar.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
+import 'package:sub_check/src/core/common/main_app_controller/main_app_controller.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/brand_avatar.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
 
 class UpcomingSubscriptionTile extends StatelessWidget {
   final SubscriptionModel subscription;

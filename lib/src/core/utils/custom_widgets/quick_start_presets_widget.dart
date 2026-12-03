@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../constants/app_colors.dart';
-import '../../constants/app_constants.dart';
-import '../../routes/app_pages.dart';
-import '../../../modules/subscription_module/add_edit_subscription_module/controller/add_edit_subscription_controller.dart';
-import 'brand_avatar.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/modules/subscription_module/add_edit_subscription_module/controller/add_edit_subscription_controller.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/brand_avatar.dart';
 
 class QuickStartPresetsWidget extends StatelessWidget {
   const QuickStartPresetsWidget({super.key});

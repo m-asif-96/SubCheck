@@ -1,6 +1,6 @@
-import '../../../models/subscription_model.dart';
+import 'package:sub_check/src/core/models/subscription_model.dart';
 
-abstract class IApiRepository {
+abstract class ISubscriptionRepository {
   Future<List<SubscriptionModel>> getSubscriptions();
   Future<SubscriptionModel> getSubscriptionById(String id);
   Future<SubscriptionModel> createSubscription(SubscriptionModel subscription);

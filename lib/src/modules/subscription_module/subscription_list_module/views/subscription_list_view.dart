@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/utils/custom_widgets/empty_state_widget.dart';
-import '../../../../core/utils/custom_widgets/quick_start_presets_widget.dart';
-import '../../../../core/common/widgets/non_personalized_banner_ad.dart';
-import '../controller/subscription_list_controller.dart';
-import '../widgets/subscription_list_tile.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/empty_state_widget.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/quick_start_presets_widget.dart';
+import 'package:sub_check/src/core/common/widgets/non_personalized_banner_ad.dart';
+import 'package:sub_check/src/modules/subscription_module/subscription_list_module/controller/subscription_list_controller.dart';
+import 'package:sub_check/src/modules/subscription_module/subscription_list_module/widgets/subscription_list_tile.dart';
 
 class SubscriptionListView extends GetView<SubscriptionListController> {
   const SubscriptionListView({super.key});
@@ -194,13 +194,15 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
 
           const SizedBox(height: 6),
 
-          // Non-personalized banner ad for free tier users
+          // Banner for free users; takes no space until an ad loads
           const NonPersonalizedBannerAd(),
 
           // 2. Subscription List
           Expanded(
             child: Obx(() {
               final list = controller.filteredSubscriptions;
+              // Observed so tiles refresh when the default currency changes.
+              final currency = controller.currency;
 
               if (list.isEmpty) {
                 final isSearching = controller.searchQuery.value.isNotEmpty;
@@ -242,6 +244,7 @@ class SubscriptionListView extends GetView<SubscriptionListController> {
                 itemBuilder: (context, index) {
                   final sub = list[index];
                   return SubscriptionListTile(
+                    key: ValueKey('${sub.id}_$currency'),
                     subscription: sub,
                     onTap: () => controller.openEditSubscription(sub),
                     onToggleStatus: () => controller.toggleSubscriptionStatus(sub.id),

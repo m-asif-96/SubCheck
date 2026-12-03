@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/currency_formatter.dart';
-import '../../../../core/utils/custom_widgets/custom_card.dart';
-import '../controller/insights_controller.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/utils/currency_formatter.dart';
+import 'package:sub_check/src/core/utils/custom_widgets/custom_card.dart';
+import 'package:sub_check/src/modules/subscription_module/insights_module/controller/insights_controller.dart';
 
 class TopCategoryHighlightCard extends StatelessWidget {
   final CategorySpendingItem? item;

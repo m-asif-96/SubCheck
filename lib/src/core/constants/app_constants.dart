@@ -3,6 +3,12 @@ class AppConstants {
   static const String appTagline = 'Subscription Tracker';
   static const String appVersion = '1.0.0';
 
+  // Storage Error Screen
+  static const String storageErrorTitle = 'Unable to open your data';
+  static const String storageErrorDesc =
+      'SubCheck could not unlock its secure storage. Your saved data has not been changed. Restart your device or try again.';
+  static const String retry = 'Try Again';
+
   // Navigation Labels
   static const String navHome = 'Home';
   static const String navSubscriptions = 'Subscriptions';
@@ -28,6 +34,8 @@ class AppConstants {
   static const String fieldNextPaymentDate = 'Next Payment Date';
   static const String fieldCategory = 'Category';
   static const String fieldNotes = 'Notes (Optional)';
+  static const String fieldActive = 'Active';
+  static const String fieldActiveHint = 'Turn off to pause tracking and reminders';
   static const String fieldReminder = 'Send Payment Reminder';
   static const String btnSaveSubscription = 'Save Subscription';
   static const String btnUpdateSubscription = 'Update Subscription';

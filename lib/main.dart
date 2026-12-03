@@ -1,29 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:responsive_sizer/responsive_sizer.dart';
 
-import 'src/core/bindings/initial_binding.dart';
-import 'src/core/constants/app_colors.dart';
-import 'src/core/constants/app_constants.dart';
-import 'src/core/routes/app_pages.dart';
-import 'src/core/services/hive_storage/hive_storage_service.dart';
-import 'src/core/services/local_notification/local_notification_service.dart';
+import 'package:sub_check/src/core/bindings/initial_binding.dart';
+import 'package:sub_check/src/core/common/widgets/storage_error_app.dart';
+import 'package:sub_check/src/core/constants/app_colors.dart';
+import 'package:sub_check/src/core/constants/app_constants.dart';
+import 'package:sub_check/src/core/routes/app_pages.dart';
+import 'package:sub_check/src/core/services/admob/admob_service.dart';
+import 'package:sub_check/src/core/services/hive_storage/hive_storage_service.dart';
+import 'package:sub_check/src/core/services/local_notification/local_notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (_) {
-    // Fallback if .env is missing
-  }
-
   // Initialize Encrypted Hive Storage
   final hiveStorageService = HiveStorageService();
-  await hiveStorageService.init();
+  try {
+    await hiveStorageService.init();
+  } catch (e) {
+    // Never continue with unreadable storage: existing data must stay untouched.
+    debugPrint('Storage initialization failed: $e');
+    runApp(const StorageErrorApp(onRetry: main));
+    return;
+  }
   Get.put<HiveStorageService>(hiveStorageService, permanent: true);
 
   // Initialize Offline Local Notifications Engine
@@ -43,12 +44,25 @@ Future<void> main() async {
   final hasSeenOnboarding = hiveStorageService.hasSeenOnboarding;
   final initialRoute = hasSeenOnboarding ? AppRoutes.dashboard : AppRoutes.onboarding;
 
-  runApp(SubCheckApp(initialRoute: initialRoute));
+  final themeName = hiveStorageService.getPreference<String>('themeMode');
+  final themeMode = ThemeMode.values.asNameMap()[themeName] ?? ThemeMode.system;
+
+  runApp(SubCheckApp(initialRoute: initialRoute, themeMode: themeMode));
+
+  // Ads start only after the first frame, so they never delay a cold launch.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AdMobService.init();
+  });
 }
 
 class SubCheckApp extends StatelessWidget {
   final String initialRoute;
-  const SubCheckApp({super.key, this.initialRoute = AppRoutes.dashboard});
+  final ThemeMode themeMode;
+  const SubCheckApp({
+    super.key,
+    this.initialRoute = AppRoutes.dashboard,
+    this.themeMode = ThemeMode.system,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +80,7 @@ class SubCheckApp extends StatelessWidget {
           getPages: AppPages.pages,
 
           // Theme Configuration
-          themeMode: ThemeMode.system,
+          themeMode: themeMode,
           theme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.light,

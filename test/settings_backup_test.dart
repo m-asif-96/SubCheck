@@ -55,7 +55,7 @@ void main() {
     final encryptedJson = backupService.exportBackupJson(password: 'StrongKey123!');
     expect(encryptedJson.contains('GitHub Copilot'), isFalse);
     expect(encryptedJson, contains('"encrypted": true'));
-    expect(encryptedJson, contains('"cipher": "AES-256-CBC"'));
+    expect(encryptedJson, contains('"cipher": "AES-256-GCM"'));
   });
 
   test('SettingsController.executeRestore successfully updates MainAppController reactively', () async {
